@@ -1,0 +1,21 @@
+name: runner probe
+
+# Which macOS labels the hosted pool hands out right now. A throwaway: every job is one
+# `uname`, and the run is cancelled as soon as one label answers.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        label: [macos-15, macos-14, macos-26, ubuntu-24.04]
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 16
+    steps:
+      - name: Who am I
+        run: uname -a; sw_vers 2>/dev/null || true; xcodebuild -version 2>/dev/null | head -2 || true

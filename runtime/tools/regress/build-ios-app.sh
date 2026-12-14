@@ -26,7 +26,7 @@ SDKNAME=iphoneos
 TARGET="arm64-apple-ios$DEPLOY"
 SDK_ARGS=()
 if [ "${IOS_SIM:-0}" = 1 ]; then
-    APP="${IOS_SIM_APP:-$OUT/PvZ2Thyme-sim.app}"
+    APP="${IOS_SIM_APP:-$OUT/PvZ2-Thyme-sim.app}"
     ANGLE="$R/build/iossim-arm64/sysroot/lib/libANGLE-shared.dylib"
     SDKNAME=iphonesimulator
     TARGET="$TARGET-simulator"
@@ -106,8 +106,8 @@ cat > "$APP/Info.plist" <<PLIST
 <dict>
 	<key>CFBundleExecutable</key><string>PvZ2</string>
 	<key>CFBundleIdentifier</key><string>${BUNDLE_ID}</string>
-	<key>CFBundleName</key><string>PvZ2Thyme</string>
-	<key>CFBundleDisplayName</key><string>PvZ2Thyme</string>
+	<key>CFBundleName</key><string>PvZ2 Thyme</string>
+	<key>CFBundleDisplayName</key><string>PvZ2 Thyme</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleVersion</key><string>${APP_BUILD}</string>
 	<key>CFBundleShortVersionString</key><string>${APP_VERSION}</string>
@@ -244,7 +244,7 @@ if [ -n "${ICON_PNG:-}" ]; then
         $PB -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles: string $n" \
             "$APP/Info.plist"
     done
-    echo "==> set PvZ2Thyme's icon"
+    echo "==> set PvZ2 Thyme's icon"
 fi
 
 

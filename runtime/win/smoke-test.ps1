@@ -71,8 +71,8 @@ foreach ($need in 'Game', 'Obb', 'Out') { if (-not (Get-Variable $need -ValueOnl
 $noBaseline = $Baseline -and -not (Test-Path -LiteralPath $Baseline)
 if ($noBaseline) { Write-Host "smoke: no baseline picture at ${Baseline}: the pictures are kept, and the test fails"; $Baseline = $null }
 
-$exe = Get-ChildItem -LiteralPath $Game -Filter 'PvZ2Thyme*.exe' | Select-Object -First 1
-if (-not $exe) { throw "no PvZ2Thyme*.exe in $Game" }
+$exe = Get-ChildItem -LiteralPath $Game -Filter 'PvZ2 Thyme*.exe' | Select-Object -First 1
+if (-not $exe) { throw "no PvZ2 Thyme*.exe in $Game" }
 if (-not (Test-Path -LiteralPath (Join-Path $Game 'portable'))) { throw "$Game is not a portable copy (no 'portable' file)" }
 $x64 = $exe.Name -like '*x64*'
 $data = Join-Path $Game 'data'

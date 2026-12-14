@@ -4,7 +4,7 @@
 #
 #   tools/regress/build-macos-app.sh [out-dir]
 #
-# Produces $OUT/PvZ2Thyme.app. The pieces come from the environment:
+# Produces $OUT/PvZ2 Thyme.app. The pieces come from the environment:
 #
 #   AOT_DYLIB_DIR  the converted guest libraries (scripts/build-macos-dylibs.sh)
 #   GAME_APK       the game's APK
@@ -41,7 +41,7 @@ R="$(cd "$(dirname "$0")/../.." && pwd)"
 N="$R/src/translation-layer-next"
 T="$R/src/translation-layer"
 OUT="${1:-$R/build/pvz2-macos}"
-APP="$OUT/PvZ2Thyme.app"
+APP="$OUT/PvZ2 Thyme.app"
 AOT_DYLIB_DIR="${AOT_DYLIB_DIR:-$R/build/macos-dylibs}"
 OBB_NAME="${OBB_NAME:-main.713.com.ea.game.pvz2_thy.obb}"
 # The oldest macOS the app runs on. The settings window needs 14 (SwiftUI's @Observable and
@@ -169,8 +169,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <dict>
 	<key>CFBundleExecutable</key><string>PvZ2</string>
 	<key>CFBundleIdentifier</key><string>${BUNDLE_ID:-io.github.bigsmokeguns.thyme-darwin}</string>
-	<key>CFBundleName</key><string>PvZ2Thyme</string>
-	<key>CFBundleDisplayName</key><string>PvZ2Thyme</string>
+	<key>CFBundleName</key><string>PvZ2 Thyme</string>
+	<key>CFBundleDisplayName</key><string>PvZ2 Thyme</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleVersion</key><string>${APP_BUILD}</string>
 	<key>CFBundleShortVersionString</key><string>${APP_VERSION}</string>
@@ -194,7 +194,7 @@ if [ -n "${ICON_PNG:-}" ]; then
     xcrun swift "$R/tools/macos-icon.swift" "$ICON_PNG" "$ICONSET"
     iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
     /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string AppIcon" "$APP/Contents/Info.plist"
-    echo "==> PvZ2Thyme's icon"
+    echo "==> PvZ2 Thyme's icon"
 fi
 
 # Updates: the feed, and the public half of the key every update is signed with.
@@ -264,7 +264,7 @@ run it:
   open "$APP"
 
 its state and its log:
-  ~/Library/Application\ Support/PvZ2Thyme/
+  ~/Library/Application\ Support/PvZ2 Thyme/
 
 with another data directory, another set of libraries or another game:
   TL_DATA=... TL_AOT_DIR=... TL_PVZ2_APK=... "$APP/Contents/MacOS/PvZ2"

@@ -10,8 +10,8 @@
 #   --version V        the setup program's version (default: VERSION)
 #   --angle DIR        libEGL.dll and libGLESv2.dll for both architectures (default:
 #                      prebuilt/win-arm64 and prebuilt/win-x64)
-#   --exe-arm64 FILE   default out/win/PvZ2Thyme.exe (build-win.sh game)
-#   --exe-x64 FILE     default out/win-x64/PvZ2Thyme x64.exe
+#   --exe-arm64 FILE   default out/win/PvZ2 Thyme.exe (build-win.sh game)
+#   --exe-x64 FILE     default out/win-x64/PvZ2 Thyme x64.exe
 #   --x64-runtime DIR  the DLLs the x64 program imports (default out/win/x64-runtime)
 #   --out DIR          the staged tree and the zip (default out/win-installer)
 #   --zip              also write stage.zip, for a Windows PC to download
@@ -25,8 +25,8 @@ REPO="$(cd "$H/../../.." && pwd)"
 VERSION="$(cat "$REPO/VERSION")"
 APK=""; TAR=""; OUT="$REPO/out/win-installer"
 ANGLE="$REPO/prebuilt"
-EXE_ARM="$REPO/out/win/PvZ2Thyme.exe"
-EXE_X64="$REPO/out/win-x64/PvZ2Thyme x64.exe"
+EXE_ARM="$REPO/out/win/PvZ2 Thyme.exe"
+EXE_X64="$REPO/out/win-x64/PvZ2 Thyme x64.exe"
 X64_RUNTIME="$REPO/out/win/x64-runtime"
 MAKE_ZIP=""
 
@@ -66,21 +66,21 @@ stage_common() {
         cp "$TAR" "$dir/Game/1.5.0.main.tar"
     fi
     cat > "$dir/README.txt" <<'EOF'
-PvZ2Thyme for Windows
+PvZ2 Thyme for Windows
 ==============================
 
-Run "PvZ2Thyme.exe", or use the Start menu entry.
+Run "PvZ2 Thyme.exe", or use the Start menu entry.
 
 Where the game keeps things
-  saves and settings   %APPDATA%\PvZ2Thyme
+  saves and settings   %APPDATA%\PvZ2 Thyme
   game data, the OBB,
-  the translation      %LOCALAPPDATA%\PvZ2Thyme
+  the translation      %LOCALAPPDATA%\PvZ2 Thyme
 Uninstalling removes the program and the second folder; it asks about the
 first one, which holds your saves, so a reinstall keeps them by default.
 
 The first start on a 64-bit Intel/AMD PC translates the game, which takes a few
 minutes; a small window shows how far it is. Later starts use the translation
-that is kept in %LOCALAPPDATA%\PvZ2Thyme.
+that is kept in %LOCALAPPDATA%\PvZ2 Thyme.
 
 The Settings window (window menu, or Ctrl+,) changes the keys and the window.
 The installed build checks for new releases once a day (Settings, About, turns
@@ -95,13 +95,13 @@ EOF
 }
 
 # The x64 program is built with its own name in the zip; the installer has one folder per
-# PC, so both programs are "PvZ2Thyme.exe" there.
+# PC, so both programs are "PvZ2 Thyme.exe" there.
 # The licenses folder: our GPL, what both programs build in, and (x64) ScarletNX and the DLLs
 # beside it (runtime/win/licenses/README.txt lists them and where their sources are).
 stage_licenses() {
     lic="$1/licenses"
     mkdir -p "$lic"
-    cp "$REPO/LICENSE" "$lic/PvZ2Thyme.txt"
+    cp "$REPO/LICENSE" "$lic/PvZ2 Thyme.txt"
     cp "$REPO/runtime/win/licenses/"*.txt "$lic/"   # README.txt and the shared texts
     if [ "$2" = x64 ]; then cp "$REPO/runtime/win/licenses/x64/"*.txt "$lic/"; fi
 }
@@ -109,7 +109,7 @@ stage_licenses() {
 stage_arm64() {
     dir="$1/arm64"
     stage_common "$dir"
-    cp "$EXE_ARM" "$dir/PvZ2Thyme.exe"
+    cp "$EXE_ARM" "$dir/PvZ2 Thyme.exe"
     cp "$ANGLE/win-arm64"/*.dll "$dir/" 2>/dev/null || true
     [ -f "$ANGLE/win-arm64/LICENSE" ] && cp "$ANGLE/win-arm64/LICENSE" "$dir/LICENSE-ANGLE.txt" || true
     cp "$REPO/prebuilt/winsparkle/arm64/WinSparkle.dll" "$dir/"
@@ -120,7 +120,7 @@ stage_arm64() {
 stage_x64() {
     dir="$1/x64"
     stage_common "$dir"
-    cp "$EXE_X64" "$dir/PvZ2Thyme.exe"
+    cp "$EXE_X64" "$dir/PvZ2 Thyme.exe"
     cp "$ANGLE/win-x64"/*.dll "$dir/" 2>/dev/null || true
     [ -f "$ANGLE/win-x64/LICENSE" ] && cp "$ANGLE/win-x64/LICENSE" "$dir/LICENSE-ANGLE.txt" || true
     cp "$REPO/prebuilt/winsparkle/x64/WinSparkle.dll" "$dir/"

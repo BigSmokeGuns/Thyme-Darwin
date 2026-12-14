@@ -10,6 +10,7 @@
 #
 # Options:
 #   --exe FILE          the game-portable x64 program (required)
+#   --settings-tool F   the settings program (default: "PvZ2 Thyme Settings.exe" beside --exe)
 #   --angle DIR         libEGL.dll, libGLESv2.dll and d3dcompiler_47.dll
 #                       (default prebuilt/win-x64; runtime/win/fetch-angle.sh x64)
 #   --x64-runtime DIR   the other DLLs the program imports (libwinpthread-1.dll)
@@ -20,11 +21,12 @@ REPO="$(cd "$H/../.." && pwd)"
 VERSION="$(cat "$REPO/VERSION" 2>/dev/null || echo dev)"
 GAME_JSON="$(ls "$REPO"/data/game-*.json | head -1)"
 GAME_VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$GAME_JSON")"
-EXE=""; ANGLE="$REPO/prebuilt/win-x64"; X64_RUNTIME=""; OUT="$REPO/out/win-release"
+EXE=""; TOOL=""; ANGLE="$REPO/prebuilt/win-x64"; X64_RUNTIME=""; OUT="$REPO/out/win-release"
 
 while [ $# -gt 0 ]; do
     case "$1" in
     --exe) EXE="$2"; shift 2 ;;
+    --settings-tool) TOOL="$2"; shift 2 ;;
     --angle) ANGLE="$2"; shift 2 ;;
     --x64-runtime) X64_RUNTIME="$2"; shift 2 ;;
     --out) OUT="$2"; shift 2 ;;
@@ -35,6 +37,7 @@ done
 
 [ -n "$EXE" ] || { echo "package-thyme: --exe is required" >&2; exit 2; }
 [ -f "$EXE" ] || { echo "package-thyme: no program at $EXE" >&2; exit 2; }
+[ -n "$TOOL" ] || TOOL="$(dirname "$EXE")/PvZ2 Thyme Settings.exe"
 [ -f "$ANGLE/libEGL.dll" ] && [ -f "$ANGLE/libGLESv2.dll" ] || {
     echo "package-thyme: no libEGL.dll and libGLESv2.dll in $ANGLE (runtime/win/fetch-angle.sh x64)" >&2; exit 2; }
 
@@ -50,6 +53,11 @@ rm -rf "$DIR"
 mkdir -p "$DIR/Game"
 
 cp "$EXE" "$DIR/PvZ2 Thyme.exe"
+if [ -f "$TOOL" ]; then
+    cp "$TOOL" "$DIR/PvZ2 Thyme Settings.exe"
+else
+    echo "package-thyme: no settings program at $TOOL; the zip ships without it" >&2
+fi
 cp "$ANGLE"/*.dll "$DIR/" 2>/dev/null || true
 [ -f "$ANGLE/LICENSE" ] && cp "$ANGLE/LICENSE" "$DIR/LICENSE-ANGLE.txt" || true
 [ -n "$X64_RUNTIME" ] && cp "$X64_RUNTIME"/*.dll "$DIR/" 2>/dev/null || true
@@ -62,38 +70,50 @@ cp "$REPO/LICENSE" "$LIC/PvZ2-Thyme.txt"
 [ -d "$REPO/runtime/win/licenses/x64" ] && cp "$REPO/runtime/win/licenses/x64/"*.txt "$LIC/" 2>/dev/null || true
 
 cat > "$DIR/README.txt" <<EOF
-PvZ2: Thyme for Windows (portable, 64-bit)
+PvZ2: Thyme Windows 版（便携版，64 位）
 ==========================================
 
-This is the game's own Android code, recompiled for your PC: no emulator, no
-phone, no Android. Run "PvZ2 Thyme.exe".
+这是游戏自己的 Android 代码，为你的电脑重新编译而成：不是模拟器，不需要手机，
+不需要 Android。运行 "PvZ2 Thyme.exe" 即可。
 
-Before the first start, put the game into the folder "Game" beside the program:
+首次启动前，把游戏放进程序旁的 "Game" 文件夹：
 
-  Game\\pvz2.apk                          the Thyme APK (43 MB)
-  Game\\main.713.com.ea.game.pvz2_thy.obb its OBB (870 MB)
+  Game\\pvz2.apk                           Thyme APK（43 MB）
+  Game\\main.713.com.ea.game.pvz2_thy.obb  它的 OBB（870 MB）
 
-Any *.obb in Game works as long as it is Thyme's OBB: the program copies it
-where the game looks for it. It is copied once, into the folder "data" that
-this build makes beside the program (the file named "portable" is why: nothing
-is written to %APPDATA%).
+Game 里放任何 *.obb 都可以，只要是 Thyme 的 OBB：程序会把它复制到游戏寻找它的
+位置。只复制一次，复制到本构建在程序旁生成的 "data" 文件夹（这正是那个名为
+"portable" 的文件的作用：不向 %APPDATA% 写入任何内容）。
 
-The first start translates the game's code for this PC, which takes a few
-minutes with a window showing how far it is. Every start after that uses the
-translation kept in data\\, so it opens like any other program. Another PC
-translates once for itself.
+首次启动会把游戏代码翻译成这台电脑能运行的形式，需要几分钟，期间会有一个窗口
+显示进度。之后每次启动都使用 data\\ 里保存好的翻译结果，像普通程序一样直接打开。
+换一台电脑会为它自己再翻译一次。
 
-What to expect: the game opens in a window, full screen with F11, and the
-Settings window (Ctrl+, or the window menu) changes the keys and the window.
-The game saves as the Android version does, in data\\.
+可以期待什么：游戏在窗口中打开，按 F11 切换全屏。存档和 Android 版一样，
+保存在 data\\ 里。
 
-Nothing here is from EA: the program ships no game files, and the game's assets
-are yours. ANGLE, which draws through Direct3D 11, is licensed as
-LICENSE-ANGLE.txt says. This program is GPL-2.0; the licences folder has the
-texts and says where each source is.
+默认按键（每一个都可以在"设置"里改成你喜欢的）：
+  1 2 3 4 Q W E R 5 T   种子包，从上到下
+  S                     铲子
+  Tab                   快进
+  F                     植物食物
+  Z X C                 关卡强化道具，从左到右
+  Space                 收集阳光、金币、钻石和植物食物
+  Esc                   返回 / 取消
+  F11                   切换全屏
+  Ctrl+,                设置：按键、窗口、声音
+  Alt+F4                保存并退出（会先询问）
 
-Logs: data\\pvz2.log, written by every start. If the game does not come up, that
-file says how far it got.
+游戏旁的 "PvZ2 Thyme Settings.exe" 就是同一个设置窗口，可以单独打开而不用启动
+游戏：在那里设置按键、把窗口锁定为你选择的大小（画面就一一对应绘制、不会被拉伸），
+并写入 data\\settings.ini，游戏下次启动时会读取它。
+
+这里没有任何来自 EA 的东西：程序不附带任何游戏文件，游戏资源是你自己的。负责
+通过 Direct3D 11 绘图的 ANGLE，其许可条款见 LICENSE-ANGLE.txt。本程序采用
+GPL-2.0；licenses 文件夹里有各许可文本，并注明了每个源码的出处。
+
+日志：data\\pvz2.log，每次启动都会写入。如果游戏没能启动，这个文件会写明
+它进行到了哪一步。
 EOF
 
 rm -f "$OUT/$NAME.zip"

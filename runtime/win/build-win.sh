@@ -7,6 +7,7 @@
 #   game           the installed build: links WinSparkle and carries its feed and key
 #   game-portable  the zip build: no updater at all (out/win-portable)
 #   starttest, settings-test   the small tests
+#   settings-tool   the settings program that ships beside the game
 #
 # APP_VERSION overrides VERSION for a local test build (an older version, to prove an
 # update); its objects and programs go to their own folders.
@@ -39,6 +40,7 @@ case "$target" in
     game-portable) SRCS="$WIN_CORE $WIN_GAME"; OUT="$REPO/out/win-portable$SUF/PvZ2 Thyme.exe"
         LDX="-mwindows -lwinmm -lshell32 -lole32 -luuid -lcomctl32 -lwinhttp -lgdiplus -ldwmapi -luxtheme -lshlwapi -lcomdlg32" ;;
     settings-test) SRCS="$H/win-settings-test.c $H/../tools/pvz2-windows-settings.c $H/../tools/pvz2-windows-updates.c"; OUT="$BIN/thy-settings-test.exe"; LDX="-lshell32 -lole32 -luuid -lcomctl32 -lgdi32 -ldwmapi -luxtheme -lshlwapi -lcomdlg32" ;;
+    settings-tool) SRCS="$H/win-settings-tool.c $H/../tools/pvz2-windows-settings.c $H/../tools/pvz2-windows-updates.c"; OUT="$BIN/PvZ2 Thyme Settings.exe"; LDX="-mwindows -lshell32 -lole32 -luuid -lcomctl32 -lgdi32 -ldwmapi -luxtheme -lshlwapi -lcomdlg32" ;;
     *) echo "unknown target $target" >&2; exit 2 ;;
 esac
 UPD_DEFS="-DPVZ2_UPDATES=0"
@@ -62,7 +64,7 @@ for f in $SRCS; do
     fi
     OBJS="$OBJS $o"
 done
-if [ "$target" = game ] || [ "$target" = game-portable ] || [ "$target" = settings-test ]; then
+if [ "$target" = game ] || [ "$target" = game-portable ] || [ "$target" = settings-test ] || [ "$target" = settings-tool ]; then
     RC="$OBJ/win-manifest.o"
     if [ ! -f "$RC" ] || [ "$H/win-manifest.rc" -nt "$RC" ] || [ "$H/win-manifest.xml" -nt "$RC" ] || [ "$H/pvz2.ico" -nt "$RC" ]; then
         "$TC/llvm-mingw-20261020-ucrt-macos-universal/bin/llvm-windres" -I"$H" -O coff \
@@ -70,7 +72,7 @@ if [ "$target" = game ] || [ "$target" = game-portable ] || [ "$target" = settin
     fi
     OBJS="$OBJS $RC"
 fi
-if [ "$target" = game ] || [ "$target" = game-portable ] || [ "$target" = settings-test ]; then
+if [ "$target" = game ] || [ "$target" = game-portable ] || [ "$target" = settings-test ] || [ "$target" = settings-tool ]; then
     # The dark mode library is C++ and has its own flags (runtime/win/build-darkmode.sh);
     # the shim is its only C++ file in our code.
     "$H/build-darkmode.sh" "$CXX" "$AR" "$OBJ"

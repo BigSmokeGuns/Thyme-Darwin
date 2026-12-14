@@ -1,7 +1,7 @@
 #!/bin/sh
 # Build the x86-64 Windows program on a Mac or Linux, with no Windows and no MSYS2:
 #
-#   TL_WIN_TOOLCHAIN=<toolchain folder> runtime/win/build-x64-cross.sh [game-portable|game|starttest]
+#   TL_WIN_TOOLCHAIN=<toolchain folder> runtime/win/build-x64-cross.sh [game-portable|game|starttest|settings-tool]
 #
 # It runs the same steps the Windows build runs in MSYS2's CLANG64 shell, with llvm-mingw's x86-64 compiler:
 #   1. x64/cross/setup-sysroot.sh   the pinned MSYS2 package: libwinpthread-1.dll, the one DLL the program ships with

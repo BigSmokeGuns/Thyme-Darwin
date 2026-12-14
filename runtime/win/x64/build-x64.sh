@@ -1,6 +1,6 @@
 #!/bin/sh
 # Build the x86-64 Windows programs, in MSYS2's CLANG64 shell (clang 23):
-#   build-x64.sh <runtime folder> <ScarletNX checkout, its library built in build/lib> <zlib folder> <out folder> [starttest|game|game-portable]
+#   build-x64.sh <runtime folder> <ScarletNX checkout, its library built in build/lib> <zlib folder> <out folder> [starttest|game|game-portable|settings-tool]
 #
 # Cross-built on a Mac or Linux instead when X64_CROSS_SYSROOT (the folder cross/setup-sysroot.sh made) and
 # LLVM_MINGW (the llvm-mingw folder) are set: the tools are llvm-mingw's x86-64 ones. Either way the program's own
@@ -51,6 +51,9 @@ case "$target" in
         LDX="-mwindows -lwinmm -lshell32 -lole32 -luuid -lcomctl32 -lwinhttp -lgdiplus -ldwmapi -luxtheme -lshlwapi -lcomdlg32" ;;
     game-portable) SRCS="$WIN_CORE $WIN_GAME $X/husk-tl-x64.c"; EXE="$OUT-portable/PvZ2 Thyme x64.exe"
         LDX="-mwindows -lwinmm -lshell32 -lole32 -luuid -lcomctl32 -lwinhttp -lgdiplus -ldwmapi -luxtheme -lshlwapi -lcomdlg32" ;;
+    settings-tool) SRCS="$H/win-settings-tool.c $R/tools/pvz2-windows-settings.c $R/tools/pvz2-windows-updates.c"
+        EXE="$OUT-portable/PvZ2 Thyme Settings.exe"
+        LDX="-mwindows -lshell32 -lole32 -luuid -lcomctl32 -lgdi32 -ldwmapi -luxtheme -lshlwapi -lcomdlg32" ;;
     *) echo "unknown target $target" >&2; exit 2 ;;
 esac
 UPD_OBJ="$OBJ/portable"
@@ -71,7 +74,7 @@ for f in $SRCS; do
     fi
     OBJS="$OBJS $o"
 done
-if [ "$target" = game ] || [ "$target" = game-portable ]; then
+if [ "$target" = game ] || [ "$target" = game-portable ] || [ "$target" = settings-tool ]; then
     RC="$OBJ/win-manifest.o"
     if [ ! -f "$RC" ] || [ "$H/win-manifest.rc" -nt "$RC" ] || [ "$H/win-manifest.xml" -nt "$RC" ] || [ "$H/pvz2.ico" -nt "$RC" ]; then
         echo "  windres win-manifest.rc"
@@ -89,9 +92,14 @@ if [ "$target" = game ] || [ "$target" = game-portable ]; then
     fi
     OBJS="$OBJS $DM $OUT/libdarkmode.a"
 fi
-L="$SNX/build/lib"
-$CXX $CXX_RT -o "$EXE" $OBJS -Wl,--start-group "$L/recompiler/libscarletnx-recompiler.a" "$L/recompiler/libsnx_recompiler_core.a" \
-    "$L/recompiler/libsnx_recompiler_jit.a" "$L/src/common/libsnx_recompiler_base.a" "$L/recompiler/arm-backend/libsnx_arm_rt.a" \
-    "$L/recompiler/arm-backend/libsnx_arm_decode.a" -Wl,--end-group \
-    $LDX $UPD_LIBS -L"$OUT" -lz -lz-guest -lpsapi -lws2_32 -lbcrypt -lsynchronization -lpthread -Wl,--error-limit=0
+if [ "$target" = settings-tool ]; then
+    # The settings tool is a program of its own: no game, no recompiler, no zlib.
+    $CXX $CXX_RT -o "$EXE" $OBJS $LDX $UPD_LIBS -lpsapi -lws2_32 -Wl,--error-limit=0
+else
+    L="$SNX/build/lib"
+    $CXX $CXX_RT -o "$EXE" $OBJS -Wl,--start-group "$L/recompiler/libscarletnx-recompiler.a" "$L/recompiler/libsnx_recompiler_core.a" \
+        "$L/recompiler/libsnx_recompiler_jit.a" "$L/src/common/libsnx_recompiler_base.a" "$L/recompiler/arm-backend/libsnx_arm_rt.a" \
+        "$L/recompiler/arm-backend/libsnx_arm_decode.a" -Wl,--end-group \
+        $LDX $UPD_LIBS -L"$OUT" -lz -lz-guest -lpsapi -lws2_32 -lbcrypt -lsynchronization -lpthread -Wl,--error-limit=0
+fi
 echo "built $EXE"

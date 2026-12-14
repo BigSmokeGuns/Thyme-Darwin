@@ -101,13 +101,15 @@ jobs:
         run: |
           set -euo pipefail
           runtime/win/build-x64-cross.sh game-portable
-          ls -l "out/win-x64-portable/PvZ2 Thyme x64.exe" out/win-x64-runtime
+          runtime/win/build-x64-cross.sh settings-tool
+          ls -l "out/win-x64-portable/PvZ2 Thyme x64.exe" "out/win-x64-portable/PvZ2 Thyme Settings.exe" out/win-x64-runtime
 
       - uses: actions/upload-artifact@v7
         with:
           name: thyme-windows-x64-program
           path: |
             out/win-x64-portable/PvZ2 Thyme x64.exe
+            out/win-x64-portable/PvZ2 Thyme Settings.exe
             out/win-x64-runtime/*.dll
           retention-days: 14
           if-no-files-found: error

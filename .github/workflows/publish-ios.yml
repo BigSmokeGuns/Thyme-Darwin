@@ -75,6 +75,18 @@ jobs:
               exit 1
           fi
 
+          # The name the release page reads the file by ("-iOS.ipa" says which platform it
+          # is, and the table is built from that), and the one a player sees in a folder of
+          # downloads: a build from before the convention is renamed here, not published
+          # under a name the notes cannot place.
+          wanted="PvZ2-Thyme-$GAME_VERSION-$APP_VERSION-iOS.ipa"
+          if [ "$(basename "$ipa")" != "$wanted" ]; then
+              mv "$ipa" "out/$wanted"
+              ipa="out/$wanted"
+              echo "ipa=$ipa" >> "$GITHUB_ENV"
+          fi
+          ls -lh "$ipa"
+
       - name: The release
         env:
           GH_TOKEN: ${{ github.token }}

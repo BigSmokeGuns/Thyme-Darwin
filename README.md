@@ -23,7 +23,7 @@ any other app does: full screen, at your display's refresh rate, with sound and 
 
 ## What this is
 
-[Thyme](https://github.com/BigSmokeGuns/Thyme-AT) is an Android mod of Plants vs. Zombies 2, built
+[Thyme](https://github.com/BigSmokeGuns/Thyme-AT) is an Android mod of Plants vs. Zombies 2, made by **某个Tony，千亿_JK，华人天下游**, built
 on the international 10.0.1 release. This is that mod, ported to Apple's systems and to Windows.
 
 It is a fork of [Reflourished-Darwin](https://github.com/oenderg/Reflourished-Darwin) by oenderg,

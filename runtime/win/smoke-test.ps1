@@ -80,7 +80,7 @@ $log = Join-Path $data 'pvz2.log'
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 
 # The OBB where the game looks for it, as a hard link: the same volume, no 1.3 GB copy
-$obbDir = Join-Path $data 'sdcard\Android\obb\com.ea.game.pvz2_rfl'
+$obbDir = Join-Path $data 'sdcard\Android\obb\com.ea.game.pvz2_thy'
 New-Item -ItemType Directory -Force -Path $obbDir | Out-Null
 $obbTo = Join-Path $obbDir (Split-Path $Obb -Leaf)
 if (-not (Test-Path -LiteralPath $obbTo)) {

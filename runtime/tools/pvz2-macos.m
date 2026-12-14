@@ -390,7 +390,7 @@ static NSString *stage_cdn_tar(void)
  * the iPad's slim app does (pvz2-ios.m), in a window of its own.
  *
  * It goes where the game looks first: the data folder's
- * sdcard/Android/obb/com.ea.game.pvz2_rfl/ (the bundle's Game/obb is the fallback,
+ * sdcard/Android/obb/com.ea.game.pvz2_thy/ (the bundle's Game/obb is the fallback,
  * and a full app that carries the OBB never downloads). An OBB there whose size is
  * not the one the app names is another version's: it is downloaded again. A test
  * can point the links elsewhere: TL_PVZ2_OBB_URLS (space-separated). */
@@ -413,7 +413,7 @@ static NSDictionary *obb_info(void)
 }
 static NSString *obb_dir(void)
 {
-    return [@(g_data) stringByAppendingPathComponent:@"sdcard/Android/obb/com.ea.game.pvz2_rfl"];
+    return [@(g_data) stringByAppendingPathComponent:@"sdcard/Android/obb/com.ea.game.pvz2_thy"];
 }
 static bool obb_in_bundle(void)
 {
@@ -3437,7 +3437,7 @@ static void start_updater(void)
     }];
 
     config = (tl_ga_config){ .apk_path = g_apk, .data_dir = g_data,
-        .package_name = "com.ea.game.pvz2_rfl", .width = surfW, .height = surfH,
+        .package_name = "com.ea.game.pvz2_thy", .width = surfW, .height = surfH,
         .metal_layer = (__bridge void *)layer, .angle_egl = g_egl,
         .angle_gles = g_gles, .frame_dir = NULL, .frame_every = 0 };
     /* A test can ask the app to write the frames it presents to a directory --

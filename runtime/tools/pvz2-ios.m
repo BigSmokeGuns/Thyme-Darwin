@@ -2150,7 +2150,7 @@ static NSDictionary *obb_info(void)
     [view layoutIfNeeded];
     [view updateSafeInsets];
 
-    g_cfg = (tl_ga_config){ .apk_path = g_apk, .data_dir = g_data, .package_name = "com.ea.game.pvz2_rfl",
+    g_cfg = (tl_ga_config){ .apk_path = g_apk, .data_dir = g_data, .package_name = "com.ea.game.pvz2_thy",
                             .width = g_w, .height = g_h, .metal_layer = (__bridge void *)layer,
                             .angle_egl = g_egl, .angle_gles = NULL, .frame_dir = NULL, .frame_every = 0 };
 

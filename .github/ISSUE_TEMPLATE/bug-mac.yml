@@ -50,7 +50,7 @@ body:
       description: |
         Helps when the bug only happens in one level, in a quest, or with your profile.
         On the title screen: Settings > Import/Export Files > Export Save.
-        If the game does not open: in the folder of the log, sdcard > Android > data > com.ea.game.pvz2_rfl > files > No_Backup > pp.dat
+        If the game does not open: in the folder of the log, sdcard > Android > data > com.ea.game.pvz2_thy > files > No_Backup > pp.dat
         Upload the save as a .zip: right-click it in Finder > Compress.
   - type: checkboxes
     id: confirm

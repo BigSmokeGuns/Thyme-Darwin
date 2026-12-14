@@ -2,6 +2,10 @@
 
 <p align="center"><a href="README.zh-CN.md">中文（简体）</a></p>
 
+<p align="center">
+  <img src="title2.png" alt="PvZ2: Thyme on iPhone, iPad, Mac and Windows" width="100%">
+</p>
+
 <p align="center"><b>PvZ2: Thyme on iPhone, iPad, Mac and Windows.</b><br>No jailbreak, no JIT, no emulator.</p>
 
 <p align="center">

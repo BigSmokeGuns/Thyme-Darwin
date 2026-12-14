@@ -30,6 +30,12 @@ on:
         options: [iPhone/iPad, iPhone/iPad and Mac]
         default: iPhone/iPad
 
+# A second dispatch while one is still waiting cancels the first. The wait for a macOS
+# runner is longer than the build, so a stale queued run costs the next one its turn.
+concurrency:
+  group: thyme-ios-${{ github.ref }}
+  cancel-in-progress: true
+
 # Draft release assets are only readable with push access, so the token needs write.
 permissions:
   contents: write

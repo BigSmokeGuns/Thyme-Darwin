@@ -3439,7 +3439,9 @@ static bool guest_widget_shown_raw(void *widget)
 /* Keyboard presses bypass the widget manager's pointer dispatch. Apply its
  * modal ownership and the board's pause/state checks before calling a HUD
  * handler. Reflourished 1.4.2: ab6858 names state 5 PlayingLevel; ab21dc and
- * ab6064 consult the pause registry at board+6c8. Its own AnyPaused predicate
+ * ab6064 consult the pause registry at board+6c8 (Thyme 1.0.thy: +0x6d0, the
+ * only board offset the 1.4.2 notes get wrong; AnyPaused's caller at guest
+ * afb614 reads ldr x0,[x19,#0x6d0]). Its own AnyPaused predicate
  * is 7dec64. WidgetManager::SetBaseModal (1555908) stores the modal at +e0;
  * +c8 is keyboard focus, NOT the modal. All reads/calls run on the game thread.
  * Unknown state fails closed, including a board that is being torn down. */
@@ -3470,12 +3472,12 @@ static uint64_t guest_live_board_probe_raw(bool raw, const char **reason, int *s
     if (board_out) *board_out = board;
     bool reads = raw
         ? (guest_read_bytes_raw(board + 0xe0, &state, sizeof state) &&
-           guest_read_bytes_raw(board + 0x6c8, &pause_registry, sizeof pause_registry) &&
+           guest_read_bytes_raw(board + 0x6d0, &pause_registry, sizeof pause_registry) &&
            guest_read_bytes_raw(board + 0x20, &manager, sizeof manager) &&
            manager && pause_registry &&
            guest_read_bytes_raw(manager + 0xe0, &modal, sizeof modal))
         : (guest_read_bytes(board + 0xe0, &state, sizeof state) &&
-           guest_read_bytes(board + 0x6c8, &pause_registry, sizeof pause_registry) &&
+           guest_read_bytes(board + 0x6d0, &pause_registry, sizeof pause_registry) &&
            guest_read_bytes(board + 0x20, &manager, sizeof manager) &&
            manager && pause_registry &&
            guest_read_bytes(manager + 0xe0, &modal, sizeof modal));
@@ -3963,8 +3965,8 @@ static int guest_release_new_cursor(const char *what, uint64_t board,
         tl_log_line("pvz2: %s: the new cursor cannot be read", what);
         return -1;
     }
-    /* It must be the cursor this press makes (PlantCursor 0x2491a60 for a
-     * card, ShovelCursor 0x24d8b60 for the shovel) -- and the comparison is
+    /* It must be the cursor this press makes (PlantCursor 0x25e0910 for a
+     * card, ShovelCursor 0x2629170 for the shovel) -- and the comparison is
      * against the *runtime* address, because in this process the guest's
      * data lives in the converted library. */
     uint64_t vtable = 0, first_slot = 0;
@@ -4087,9 +4089,10 @@ static void guest_seed_pick(int slot)
     /* The packet classes a seed key may press: SeedPacket itself, SeedPacket_Tool (a conveyor
      * belt's tool packets, the Bowling Bulb's among them: issue #46) and HarvestableBoostPacket.
      * Each is a SeedPacket with its own pointer-down at +0x90, and each press makes a cursor the
-     * release below handles. SeedPacket_Powerup is left to the power-up keys. */
+     * release below handles. SeedPacket_Powerup is left to the power-up keys. The vtables are
+     * Thyme 1.0.thy's (RTTI-verified); the 1.4.2 values are in GAME-NOTES.md. */
     static const struct { uint64_t vtable; const char *name; } k_packets[] = {
-        { 0x24b2940, "SeedPacket" }, { 0x23af1f0, "SeedPacket_Tool" }, { 0x24bbfd0, "HarvestableBoostPacket" },
+        { 0x2602430, "SeedPacket" }, { 0x24fb7b0, "SeedPacket_Tool" }, { 0x260bb40, "HarvestableBoostPacket" },
     };
     const char *packet_class = NULL;
     for (size_t i = 0; i < sizeof k_packets / sizeof k_packets[0] && !packet_class; i++) {
@@ -4139,7 +4142,7 @@ static void guest_seed_pick(int slot)
 
     char what[48];
     snprintf(what, sizeof what, "the seed pick: slot %d", slot);
-    guest_release_new_cursor(what, board, begin_before, end_before, 0x2491a60);
+    guest_release_new_cursor(what, board, begin_before, end_before, 0x25e0910);
 }
 
 void tl_pvz2_request_native_shovel(void)
@@ -5526,11 +5529,11 @@ static void guest_cursor_update(void)
         g_cursor_kind = TL_PVZ2_CURSOR_NONE;
         g_cursor_aim = false;
         memset(g_cursor_plant, 0, sizeof g_cursor_plant);
-        if (pending && vt == (uint64_t)(uintptr_t)tl_aot_guest_data_ptr_any(0x24d8b60)) {
+        if (pending && vt == (uint64_t)(uintptr_t)tl_aot_guest_data_ptr_any(0x2629170)) {
             g_cursor_kind = TL_PVZ2_CURSOR_SHOVEL;
-        } else if (pending && vt == (uint64_t)(uintptr_t)tl_aot_guest_data_ptr_any(0x241d3a0)) {
+        } else if (pending && vt == (uint64_t)(uintptr_t)tl_aot_guest_data_ptr_any(0x2569c30)) {
             g_cursor_kind = TL_PVZ2_CURSOR_PLANT_FOOD;
-        } else if (pending && vt == (uint64_t)(uintptr_t)tl_aot_guest_data_ptr_any(0x24896c0)) {
+        } else if (pending && vt == (uint64_t)(uintptr_t)tl_aot_guest_data_ptr_any(0x25d8550)) {
             /* ToolPacketCursor: a conveyor belt's tool packet (the Bowling Bulb's, #46). A
              * PacketCursor like PlantCursor, so the packet's reference is at +0x38, and the
              * packet's name at +0x1a8 is the tool's ("tool_projectile_bowlingbulb3"), long
@@ -5546,7 +5549,7 @@ static void guest_cursor_update(void)
                 snprintf(g_cursor_plant, sizeof g_cursor_plant, "tools_%s", name + 5);
                 g_cursor_kind = TL_PVZ2_CURSOR_TOOL;
             }
-        } else if (pending && vt == (uint64_t)(uintptr_t)tl_aot_guest_data_ptr_any(0x2491a60)) {
+        } else if (pending && vt == (uint64_t)(uintptr_t)tl_aot_guest_data_ptr_any(0x25e0910)) {
             bool ok = false;
             uint64_t registry = guest_call2(guest_code(GUEST_UI_REGISTRY), 0, 0, &ok);
             uint64_t packet = ok && registry
@@ -5723,7 +5726,7 @@ static void guest_cursor_check(void)
     if (!ok || !board || !guest_read_bytes(board + 0x3f0, &begin, 8) ||
         !guest_read_bytes(board + 0x3f8, &end, 8) || !begin || end <= begin || end - begin > 128 ||
         !guest_read_bytes(begin, &cursor, 8) || !cursor || !guest_read_bytes(cursor, &vt, 8) ||
-        vt != (uint64_t)(uintptr_t)tl_aot_guest_data_ptr_any(0x2491a60)) {
+        vt != (uint64_t)(uintptr_t)tl_aot_guest_data_ptr_any(0x25e0910)) {
         tl_log_line("pvz2: cursor check: no active plant cursor at %d,%d", g_cursor_check_down.x, g_cursor_check_down.y);
         return;
     }

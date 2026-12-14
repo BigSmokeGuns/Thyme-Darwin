@@ -35,6 +35,25 @@ through a guard that turns a fault into a log line instead of a crash.
 | 0xce4d8c | the current board (null outside a level) | every keyboard action |
 | board +0xe0 | board state; 5 = playing | the live-play check |
 | board +0x6c8, 0x7dec64 | the pause registry, and the game's own "any pause reason" check | refuse while paused |
+
+**Thyme 1.0.thy corrections** (verified against that build's `libPVZ2.so`; the table above is
+Reflourished 1.4.2 and several vtables and one board offset moved):
+
+| What | 1.4.2 | Thyme 1.0.thy |
+|---|---|---|
+| pause registry (board +?) | +0x6c8 | **+0x6d0** (the AnyPaused caller reads `ldr x0,[x19,#0x6d0]`) |
+| SeedPacket vtable | 0x24b2940 | **0x2602430** |
+| SeedPacket_Tool vtable | 0x23af1f0 | **0x24fb7b0** |
+| HarvestableBoostPacket vtable | 0x24bbfd0 | **0x260bb40** |
+| SeedPacket_Powerup vtable | 0x23c4760 | **0x2510fd0** (still left out) |
+| PlantCursor vtable | 0x2491a60 | **0x25e0910** |
+| ShovelCursor vtable | 0x24d8b60 | **0x2629170** |
+| ToolPacketCursor vtable | 0x24896c0 | **0x25d8550** |
+| PlantfoodCursor vtable | 0x241d3a0 | **0x2569c30** |
+
+The vtables were found through the binary's RTTI (each class's typeinfo name points at its
+vtable); board +0xe0 (state), +0x20 (manager), manager +0xe0 (modal), +0x3f0/+0x3f8 (cursor
+vector) and +0x408 (pending cursor) are unchanged from 1.4.2.
 | widget manager (board +0x20) +0xe0 | the modal widget (null when nothing covers the board; +0xc8 is the keyboard focus, not the modal) | refuse behind popups |
 | 0xaa1be8, 0x12d2374 | the seed bank and one packet in it | a seed key (1-4, Q W E R, then 5 and T for a ninth and tenth packet) picks a packet |
 | packet vtable +0x90 | the packet's own pointer-down handler (vtables: SeedPacket 0x24b2940, SeedPacket_Tool 0x23af1f0 (conveyor tools, #46), HarvestableBoostPacket 0x24bbfd0; SeedPacket_Powerup 0x23c4760 is left out) | the pick itself |

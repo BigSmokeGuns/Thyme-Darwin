@@ -1,5 +1,7 @@
 <h1 align="center">Thyme-Darwin</h1>
 
+<p align="center"><a href="README.zh-CN.md">中文（简体）</a></p>
+
 <p align="center"><b>PvZ2: Thyme on iPhone, iPad, Mac and Windows.</b><br>No jailbreak, no JIT, no emulator.</p>
 
 <p align="center">

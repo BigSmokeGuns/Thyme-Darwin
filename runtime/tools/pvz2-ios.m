@@ -894,7 +894,11 @@ static void audio_session_setup(void)
 {
     AVAudioSession *session = [AVAudioSession sharedInstance];
     NSError *err = nil;
-    if (![session setCategory:AVAudioSessionCategoryAmbient withOptions:0 error:&err]) {
+    /* Playback, not Ambient: Ambient is silenced by the Ring/Silent switch, and a game
+     * that goes quiet because of a switch on the side of the phone reads as a broken game
+     * (iPhone 15 Pro has it on the Action Button, where it is easy to leave on). Playback
+     * is what the game does on Android too: it plays over the silent switch. */
+    if (![session setCategory:AVAudioSessionCategoryPlayback withOptions:0 error:&err]) {
         tl_log_line("ios: the audio session's category was refused: %s",
                     err.localizedDescription.UTF8String);
     } else {
@@ -902,8 +906,17 @@ static void audio_session_setup(void)
         if (err)
             tl_log_line("ios: the audio session could not be activated: %s",
                         err.localizedDescription.UTF8String);
-        else
-            tl_log_line("ios: the audio session is active");
+        else {
+            /* The route and the rate the device settled on: a silent game's log says what
+             * it was playing through, which is the one thing a log cannot otherwise show. */
+            AVAudioSessionRouteDescription *route = session.currentRoute;
+            NSMutableString *outs = [NSMutableString string];
+            for (AVAudioSessionPortDescription *o in route.outputs)
+                [outs appendFormat:@"%@%@", outs.length ? "," : "", o.portType];
+            tl_log_line("ios: the audio session is active (%s, %.0f Hz, out %s)",
+                        session.category.UTF8String, session.sampleRate,
+                        outs.length ? outs.UTF8String : "none");
+        }
     }
     [[NSNotificationCenter defaultCenter]
         addObserverForName:AVAudioSessionInterruptionNotification

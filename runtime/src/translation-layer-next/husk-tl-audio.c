@@ -69,6 +69,15 @@ static bool open_queue(int rate, int channels)
     st = AudioQueueStart(A.q, NULL);
     if (st != noErr) { tl_log_line("audio: AudioQueueStart failed (%d)", (int)st); return false; }
     tl_log_line("audio: output running, %d Hz, %d channel(s)", rate, channels);
+    /* What the device actually took: a queue can be opened at a rate the hardware then treats
+     * its own way, and a silent game's log should say which. */
+    {
+        AudioStreamBasicDescription got = { 0 };
+        UInt32 sz = sizeof(got);
+        if (AudioQueueGetProperty(A.q, kAudioQueueProperty_StreamDescription, &got, &sz) == noErr)
+            tl_log_line("audio: the output took %.0f Hz, %u channel(s), %u bits",
+                        got.mSampleRate, (unsigned)got.mChannelsPerFrame, (unsigned)got.mBitsPerChannel);
+    }
     return true;
 }
 
@@ -80,6 +89,36 @@ static void sleep_for(int frames, int rate)
 
 static void ring_write(const int16_t *samples, int frames, int channels, int rate);
 
+/* A game that makes no sound and an output that plays no sound look the same from outside, and a
+ * phone's log is often all there is. So the first minute of every start says how loud the game's
+ * own mix was (twelve lines, five seconds apart, then quiet): peak 0 means the game is not making
+ * sound, a real peak means it is and the silence is on the way out. TL_AUDIO_STATS keeps it going. */
+static struct { int seen, peak, left; long loud, total; bool started; } S;
+
+static void audio_stats(const int16_t *samples, int frames, int channels, int rate)
+{
+    static int env = -1;
+    if (!S.started) {
+        const char *e = getenv("TL_AUDIO_STATS");
+        env = e && *e && strcmp(e, "0") ? 1 : 0;
+        S.started = true;
+        S.left = env ? 1 << 30 : 12;
+        tl_log_line("audio: the game's first samples: %d Hz, %d channel(s)", rate, channels);
+    }
+    if (S.left <= 0) return;
+    for (int i = 0; i < frames * channels; i++) {
+        int v = samples[i] < 0 ? -samples[i] : samples[i];
+        if (v > S.peak) S.peak = v;
+        if (v > 64) S.loud++;
+    }
+    S.total += frames * channels;
+    if ((S.seen += frames) >= (rate > 0 ? rate : 48000) * 5) {
+        tl_log_line("audio: %d Hz x %d, peak %d, %.0f%% of samples audible", rate, channels, S.peak,
+                    100.0 * S.loud / (S.total ? S.total : 1));
+        S.seen = 0; S.peak = 0; S.loud = 0; S.total = 0; S.left--;
+    }
+}
+
 /*
  * The mixer's write. A game mixing at a low rate (Unity's FMOD runs at 24 kHz) is played at twice that: each frame, then the
  * point halfway to the next. The iPhone played Subway Surfers' 24 kHz output high-pitched and broken while the same samples
@@ -88,6 +127,7 @@ static void ring_write(const int16_t *samples, int frames, int channels, int rat
  */
 static void host_write(const int16_t *samples, int frames, int channels, int rate)
 {
+    audio_stats(samples, frames, channels, rate);
     if (rate > 0 && rate * 2 <= 48000 && channels > 0 && channels <= 2 && frames > 0) {
         static int16_t prev[2];
         static bool have_prev;

@@ -189,7 +189,7 @@ jobs:
     name: Release
     needs: [zip, smoke]
     if: >-
-      always() && inputs.publish == 'true' && needs.zip.result == 'success' &&
+      always() && (inputs.publish == true || inputs.publish == 'true') && needs.zip.result == 'success' &&
       (needs.smoke.result == 'success' || needs.smoke.result == 'skipped')
     runs-on: ubuntu-24.04
     steps:

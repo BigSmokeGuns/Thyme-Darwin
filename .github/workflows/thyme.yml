@@ -43,7 +43,7 @@ permissions:
 jobs:
   build:
     name: Build
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@v7
@@ -119,41 +119,3 @@ jobs:
         if: failure()
         run: |
           find out/.work -maxdepth 2 -type f -name '*.log' -print -exec tail -40 {} \; 2>/dev/null || true
-
-  # The Windows programs cross-build on a Mac with llvm-mingw, so they come out of the same
-  # run. They need nothing from the game at build time: the APK is opened on the user's
-  # machine, and the ARM64 guest code runs as it is.
-  windows-arm64:
-    name: Windows ARM64
-    runs-on: macos-15
-    timeout-minutes: 60
-    env:
-      TL_WIN_TOOLCHAIN: ${{ github.workspace }}/out/win-toolchain
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Toolchain cache
-        uses: actions/cache@v6
-        with:
-          path: out/win-toolchain
-          key: win-arm64-toolchain-${{ runner.os }}-${{ hashFiles('runtime/win/setup-toolchain.sh', 'runtime/win/fetch-zlib.sh') }}
-
-      - name: Toolchain
-        run: runtime/win/setup-toolchain.sh
-
-      - name: Build
-        run: |
-          set -euo pipefail
-          runtime/win/fetch-winsparkle.sh
-          runtime/win/build-win.sh game
-          runtime/win/build-win.sh game-portable
-          ls -l "out/win/PvZ2 Thyme.exe" "out/win-portable/PvZ2 Thyme.exe"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: thyme-windows-arm64
-          path: |
-            out/win/PvZ2 Thyme.exe
-            out/win-portable/PvZ2 Thyme.exe
-          retention-days: 14
-          if-no-files-found: error

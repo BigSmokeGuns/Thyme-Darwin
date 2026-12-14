@@ -51,6 +51,22 @@ jobs:
           set -euo pipefail
           for tool in cmake ninja zstd; do command -v "$tool" >/dev/null || brew install "$tool"; done
 
+      # The program's icon is the game's own, out of the APK: nothing of the game is kept in the
+      # repository. Not fatal -- the .ico in the repository stands in if this cannot run.
+      - name: The game's icon
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk="$(python3 -c 'import json,glob;print(json.load(open(glob.glob("data/game-*.json")[0]))["inputs"]["apk_asset"])')"
+          id="$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+            --jq ".[] | select(.draft and .tag_name == \"build-inputs\") | .assets[] | select(.name == \"$apk\") | .id" | head -1)"
+          if [ -z "$id" ]; then echo "no $apk in the draft release: the icon stays the one in the repository"; exit 0; fi
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "$RUNNER_TEMP/thyme.apk"
+          runtime/win/make-icon.sh "$RUNNER_TEMP/thyme.apk" runtime/win/pvz2.ico \
+            || echo "make-icon.sh failed: the icon stays the one in the repository"
+          ls -l runtime/win/pvz2.ico
+
       # The sysroot, zlib and ScarletNX's recompiler: the slow half, and the half that
       # only changes when the pin does.
       - name: Sysroot, zlib and ScarletNX cache

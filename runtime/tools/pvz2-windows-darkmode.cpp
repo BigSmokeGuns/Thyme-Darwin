@@ -13,6 +13,7 @@
 #include <commctrl.h>
 
 #include "Darkmodelib.h"
+#include "pvz2-game.h"
 #include "pvz2-windows-darkmode.h"
 
 extern "C" {
@@ -29,8 +30,8 @@ int tl_win_darkmode_confirm_quit(HWND owner)
     config.cbSize = sizeof(config);
     config.hwndParent = owner;
     config.dwFlags = TDF_POSITION_RELATIVE_TO_WINDOW | TDF_ALLOW_DIALOG_CANCELLATION;
-    config.pszWindowTitle = L"PvZ2 Reflourished";
-    config.pszMainInstruction = L"Quit PvZ2 Reflourished?";
+    config.pszWindowTitle = PVZ2_APP_NAME_W;
+    config.pszMainInstruction = L"Quit " PVZ2_APP_NAME_W L"?";
     config.pszContent = L"The game saves before it quits.";
     config.cButtons = 2;
     config.pButtons = buttons;

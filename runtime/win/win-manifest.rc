@@ -1,5 +1,6 @@
 /* The common controls v6 manifest and the per-monitor DPI declaration. */
 1 24 "win-manifest.xml"
-/* The game's icon, Reflourished's own (from docs/banner/icon.png): Explorer, the Start
- * menu entry and the Apps & Features entry show it. */
+/* The game's icon: Explorer, the Start menu and Apps & Features show it. CI writes it from
+ * the APK before the build (runtime/win/make-icon.sh), so it is always the game's own; the one
+ * in the repository is a stand-in for a local build without the game to hand. */
 1 ICON "pvz2.ico"

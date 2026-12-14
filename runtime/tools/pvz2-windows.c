@@ -84,7 +84,7 @@ int tl_win_obb_ensure(const char *data_dir, const char *exe_dir);
 
 /* The taskbar's identity for the game. The installer gives its shortcuts the
  * same string, so a pinned or Start menu button shows this jump list too. */
-#define PVZ2_APP_USER_MODEL_ID L"io.github.oenderg.reflourished"
+#define PVZ2_APP_USER_MODEL_ID L"io.github.bigsmokeguns.thyme"
 #define PVZ2_REQUEST_WINDOW_CLASS L"Pvz2ThymeRequests"
 #define PVZ2_WINDOW_CLASS L"Pvz2Thyme"
 /* A second start asks the running game to do one of these. */

@@ -22,6 +22,7 @@
 #include <time.h>
 #include <wchar.h>
 
+#include "pvz2-game.h"
 #include "pvz2-windows-settings.h"
 #include "pvz2-windows-darkmode.h"
 #include "pvz2-windows-identity.h"
@@ -469,7 +470,7 @@ static LRESULT CALLBACK keyfield_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp,
         if (owner) {
             char text[160];
             snprintf(text, sizeof(text), "The key %s is already used for %s.\nChoose another key.", name, owner);
-            MessageBoxA(g_self, text, "PvZ2 Reflourished Settings", MB_ICONINFORMATION | MB_OK);
+            MessageBoxA(g_self, text, PVZ2_APP_NAME " Settings", MB_ICONINFORMATION | MB_OK);
             return 0;
         }
         field_set(field, name);
@@ -683,9 +684,9 @@ static void about_refresh_check_time(HWND page)
 
 static void build_about_page(HWND p)
 {
-    add(p, L"STATIC", L"PvZ2 Reflourished", 0, 24, 20, 460, 24, 0);
+    add(p, L"STATIC", PVZ2_APP_NAME_W, 0, 24, 20, 460, 24, 0);
     add(p, L"STATIC", L"Version " L"" PVZ2_APP_VERSION, 0, 24, 50, 460, 20, 0);
-    add_ruled(p, L"STATIC", L"Plants vs. Zombies 2: Reflourished, running on Windows: the game's own Android code, drawn through Direct3D 11.",
+    add_ruled(p, L"STATIC", L"Plants vs. Zombies 2, running on Windows: the game's own Android code, drawn through Direct3D 11.",
               0, 24, 80, 460, 42, 0, W_FULL, 220);
     int y = 138;
     if (pvz2_updates_configured()) {
@@ -1162,7 +1163,7 @@ static void register_classes(void)
     WNDCLASSEXW wc = { sizeof(wc) };
     wc.lpfnWndProc = settings_proc;
     wc.hInstance = GetModuleHandleW(NULL);
-    wc.lpszClassName = L"PvZ2ReflourishedSettings";
+    wc.lpszClassName = L"Pvz2ThymeSettings";
     wc.hCursor = LoadCursor(NULL, IDC_ARROW);
     wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
     wc.hIcon = LoadIcon(NULL, IDI_APPLICATION);
@@ -1204,7 +1205,7 @@ void pvz2_settings_open(HWND owner, pvz2_settings *live, const pvz2_settings_hos
     if (x + w > mi.rcWork.right) x = mi.rcWork.right - w;
     if (y + h > mi.rcWork.bottom) y = mi.rcWork.bottom - h;
 
-    HWND win = CreateWindowExW(0, L"PvZ2ReflourishedSettings", L"PvZ2 Reflourished Settings",
+    HWND win = CreateWindowExW(0, L"Pvz2ThymeSettings", PVZ2_APP_NAME_W L" Settings",
                                SETTINGS_STYLE | WS_CLIPCHILDREN, x, y, w, h,
                                owner, NULL, GetModuleHandleW(NULL), NULL);
     if (!win) return;

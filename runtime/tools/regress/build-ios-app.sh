@@ -34,6 +34,9 @@ if [ "${IOS_SIM:-0}" = 1 ]; then
 fi
 # A specific provisioning profile fixes the bundle ID; override when signing with one.
 BUNDLE_ID="${BUNDLE_ID:-io.github.oenderg.reflourished-darwin}"
+# The name iOS shows under the icon, and the one a signing tool lists: the game's own name
+# out of its JSON ("PvZ2 Thyme" for 1.0.thy), not a name written here.
+APP_DISPLAY_NAME="${APP_DISPLAY_NAME:-PvZ2 $(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["name"])' "$R/../data/game-$GAME_VERSION.json")}"
 
 [ -f "$ANGLE" ] || { echo "no ANGLE at $ANGLE -- run scripts/build_angle_ios.sh first" >&2; exit 1; }
 
@@ -106,8 +109,8 @@ cat > "$APP/Info.plist" <<PLIST
 <dict>
 	<key>CFBundleExecutable</key><string>PvZ2</string>
 	<key>CFBundleIdentifier</key><string>${BUNDLE_ID}</string>
-	<key>CFBundleName</key><string>PvZ2 Reflourished</string>
-	<key>CFBundleDisplayName</key><string>PvZ2 Reflourished</string>
+	<key>CFBundleName</key><string>${APP_DISPLAY_NAME}</string>
+	<key>CFBundleDisplayName</key><string>${APP_DISPLAY_NAME}</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleVersion</key><string>${APP_BUILD}</string>
 	<key>CFBundleShortVersionString</key><string>${APP_VERSION}</string>

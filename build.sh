@@ -16,10 +16,10 @@
 # APP_BUILD overrides the build number (default: major*10000 + minor*100 + patch).
 # The results land in out/ (or --out):
 #
-#   PvZ2-Reflourished.ipa          for iPhone and iPad (sign it with your sideloader)
-#   PvZ2-Reflourished-sim.app      for the iOS Simulator (Apple silicon, --ios-sim)
-#   PvZ2 Reflourished.app          for the Mac (Apple silicon)
-#   PvZ2-Reflourished.dmg          the same app in a disk image, ready to share
+#   PvZ2-Thyme.ipa          for iPhone and iPad (sign it with your sideloader)
+#   PvZ2-Thyme-sim.app      for the iOS Simulator (Apple silicon, --ios-sim)
+#   PvZ2 Thyme.app          for the Mac (Apple silicon)
+#   PvZ2-Thyme.dmg          the same app in a disk image, ready to share
 #
 # Needs: a Mac with Xcode (and its iOS platform for --ios), python3, about 8 GB free.
 set -euo pipefail
@@ -58,6 +58,7 @@ HOOKS="${HOOKS_JSON-$ROOT/data/hooks-1.0.thy.json}"
 json() { python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(eval(sys.argv[2]))" "$GAME" "$1"; }
 has() { python3 -c "import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if d.get(sys.argv[2]) else 1)" "$GAME" "$1"; }
 step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
+MOD_NAME="$(json 'd.get("name") or "the mod"')"
 
 # ---------------------------------------------------------------- the game files
 fetch() {   # fetch <file|url> <dest>: a local file is used as it is
@@ -81,18 +82,21 @@ fi
 NEED_OBB=1
 [ "$SLIM" = 1 ] && NEED_OBB=0
 if [ "$NEED_OBB" = 1 ]; then
-    [ -n "$OBB" ] || OBB="$(json 'd["obb_urls"][0]')"
+    if [ -z "$OBB" ] && has obb_urls; then OBB="$(json 'd["obb_urls"][0]')"; fi
+    [ -n "$OBB" ] || { echo "no --obb, and $GAME has no obb_urls to take one from" >&2; exit 1; }
     OBB="$(fetch "$OBB" "$WORK/game.obb")"
 fi
+CDN_NOTE=""
 if ! has cdn_url; then
     # No CDN: every byte the game needs is in its own expansion file.
-    CDN=none
+    CDN=""
 elif [ -z "$CDN" ]; then
     CDN="$WORK/$(basename "$(json 'd["cdn_url"]')")"
     [ -s "$CDN" ] || curl -fL --retry 3 -o "$CDN" "$(json 'd["cdn_url"]')"
 else
     CDN="$(fetch "$CDN" "$WORK/$(basename "$CDN")")"
 fi
+if [ -n "$CDN" ]; then CDN_NOTE="    CDN archive: $(du -h "$CDN" | cut -f1)"; fi
 
 # The mod's hooks were recorded against one exact build of the game's code, so the
 # APK has to be that build: anything else would start and then fail in strange ways.
@@ -103,8 +107,8 @@ for so in $(json '" ".join(x + ".so" for x in d["libs"])'); do
     want="$(json "d['libs_sha256']['$so']")"
     have="$(shasum -a 256 "$LIBS/$so" 2>/dev/null | cut -d' ' -f1)"
     if [ "$want" != "$have" ]; then
-        echo "this APK's $so is not the one $(json 'd["version"]') ships." >&2
-        echo "Use the PvZ2 $(json 'd["version"]') APK from the mod's official downloads." >&2
+        echo "this APK's $so is not the one $MOD_NAME $(json 'd["version"]') ships." >&2
+        echo "Use the $MOD_NAME $(json 'd["version"]') APK from the mod's official downloads." >&2
         exit 1
     fi
 done
@@ -112,15 +116,15 @@ if [ "$NEED_OBB" = 1 ]; then
     obb_size="$(stat -f %z "$OBB")"
     [ "$obb_size" -gt 100000000 ] || { echo "$OBB is $obb_size bytes; the game's OBB is about 1.3 GB" >&2; exit 1; }
     if [ "$(shasum -a 256 "$OBB" | cut -d' ' -f1)" != "$(json 'd["obb_sha256"]')" ]; then
-        echo "    note: this OBB is not Reflourished $(json 'd["version"]')'s own (it may be another version's)." >&2
+        echo "    note: this OBB is not $MOD_NAME $(json 'd["version"]')'s own (it may be another version's)." >&2
     fi
-    echo "    APK: Reflourished $(json 'd["version"]') ✓    OBB: $(du -h "$OBB" | cut -f1)    CDN archive: $(du -h "$CDN" | cut -f1)"
+    echo "    APK: $MOD_NAME $(json 'd["version"]') ✓    OBB: $(du -h "$OBB" | cut -f1)$CDN_NOTE"
 else
-    echo "    APK: Reflourished $(json 'd["version"]') ✓    OBB: downloaded by the app    CDN archive: $(du -h "$CDN" | cut -f1)"
+    echo "    APK: $MOD_NAME $(json 'd["version"]') ✓    OBB: downloaded by the app$CDN_NOTE"
 fi
 # Where the apps download the OBB from when it is not inside them (or not the
 # right one): the links in order, and the size and sha256 it must have.
-OBB_URLS="$(python3 -c "import json,sys; print(' '.join(json.load(open(sys.argv[1]))['obb_urls']))" "$GAME")"
+OBB_URLS="$(python3 -c "import json,sys; print(' '.join(json.load(open(sys.argv[1])).get('obb_urls') or []))" "$GAME")"
 OBB_SHA256="$(json 'd["obb_sha256"]')"
 OBB_SIZE="$(json 'd["obb_size"]')"
 OBB_NAME="$(json 'd["obb_name"]')"
@@ -170,18 +174,18 @@ if [ "$WANT_IOS" = 1 ] || [ "$WANT_IOS_SIM" = 1 ]; then
         step "building the iOS app"
         GAME_APK="$APK" GAME_OBB="$IOS_OBB" GAME_CDN_TAR="$CDN" \
         OBB_URLS="$OBB_URLS" OBB_SHA256="$OBB_SHA256" OBB_SIZE="$OBB_SIZE" OBB_NAME="$OBB_NAME" \
-        AOT_DYLIB_DIR="$WORK/ios-dylibs" BUNDLE_ID="${BUNDLE_ID:-io.github.oenderg.reflourished-darwin}" \
-            bash "$ROOT/runtime/tools/regress/build-ios-ipa.sh" "$WORK/ios" | grep -E '^==>|^built|^ipa'
+        AOT_DYLIB_DIR="$WORK/ios-dylibs" BUNDLE_ID="${BUNDLE_ID:-io.github.bigsmokeguns.thyme-darwin}" \
+            bash "$ROOT/runtime/tools/regress/build-ios-ipa.sh" "$WORK/ios"
         [ -f "$WORK/ios/PvZ2.ipa" ] || { echo "the iOS build failed (see above)" >&2; exit 1; }
-        mv -f "$WORK/ios/PvZ2.ipa" "$OUT/PvZ2-Reflourished.ipa"
+        mv -f "$WORK/ios/PvZ2.ipa" "$OUT/PvZ2-Thyme.ipa"
     fi
 
     if [ "$WANT_IOS_SIM" = 1 ]; then
         step "building the iOS Simulator app"
         GAME_APK="$APK" GAME_OBB="$IOS_OBB" GAME_CDN_TAR="$CDN" \
         OBB_URLS="$OBB_URLS" OBB_SHA256="$OBB_SHA256" OBB_SIZE="$OBB_SIZE" OBB_NAME="$OBB_NAME" \
-        AOT_DYLIB_DIR="$WORK/ios-dylibs" BUNDLE_ID="${BUNDLE_ID:-io.github.oenderg.reflourished-darwin}" \
-        IOS_SIM=1 IOS_SIM_APP="$OUT/PvZ2-Reflourished-sim.app" \
+        AOT_DYLIB_DIR="$WORK/ios-dylibs" BUNDLE_ID="${BUNDLE_ID:-io.github.bigsmokeguns.thyme-darwin}" \
+        IOS_SIM=1 IOS_SIM_APP="$OUT/PvZ2-Thyme-sim.app" \
             bash "$ROOT/runtime/tools/regress/build-ios-ipa.sh" "$WORK/ios-sim"
     fi
 fi
@@ -213,20 +217,20 @@ if [ "$WANT_MAC" = 1 ]; then
     GAME_APK="$APK" GAME_OBB="$MAC_OBB" GAME_CDN_TAR="$CDN" AOT_DYLIB_DIR="$WORK/macos-dylibs" \
     OBB_URLS="$OBB_URLS" OBB_SHA256="$OBB_SHA256" OBB_SIZE="$OBB_SIZE" OBB_NAME="$OBB_NAME" \
     ANGLE_EGL="$ANGLE_MAC/libEGL.dylib" ANGLE_GLES="$ANGLE_MAC/libGLESv2.dylib" SPARKLE_DIR="$SPARKLE" \
-        bash "$ROOT/runtime/tools/regress/build-macos-app.sh" "$WORK/macos" | grep -E '^==>|^built'
-    [ -d "$WORK/macos/PvZ2 Reflourished.app" ] || { echo "the Mac build failed (see above)" >&2; exit 1; }
-    rm -rf "$OUT/PvZ2 Reflourished.app"
-    mv "$WORK/macos/PvZ2 Reflourished.app" "$OUT/"
+        bash "$ROOT/runtime/tools/regress/build-macos-app.sh" "$WORK/macos"
+    [ -d "$WORK/macos/PvZ2 Thyme.app" ] || { echo "the Mac build failed (see above)" >&2; exit 1; }
+    rm -rf "$OUT/PvZ2 Thyme.app"
+    mv "$WORK/macos/PvZ2 Thyme.app" "$OUT/"
 
     if [ "$QUICK" = 0 ]; then
         step "packing the Mac app into a disk image"
-        bash "$ROOT/scripts/make-dmg.sh" "$OUT/PvZ2 Reflourished.app" "$OUT/PvZ2-Reflourished.dmg"
+        bash "$ROOT/scripts/make-dmg.sh" "$OUT/PvZ2 Thyme.app" "$OUT/PvZ2-Thyme.dmg"
     fi
 fi
 
 step "done"
-[ "$WANT_IOS" = 1 ] && echo "    $OUT/PvZ2-Reflourished.ipa"
-[ "$WANT_IOS_SIM" = 1 ] && echo "    $OUT/PvZ2-Reflourished-sim.app"
-[ "$WANT_MAC" = 1 ] && echo "    $OUT/PvZ2 Reflourished.app"
-[ "$WANT_MAC" = 1 ] && [ "$QUICK" = 0 ] && echo "    $OUT/PvZ2-Reflourished.dmg"
+[ "$WANT_IOS" = 1 ] && echo "    $OUT/PvZ2-Thyme.ipa"
+[ "$WANT_IOS_SIM" = 1 ] && echo "    $OUT/PvZ2-Thyme-sim.app"
+[ "$WANT_MAC" = 1 ] && echo "    $OUT/PvZ2 Thyme.app"
+[ "$WANT_MAC" = 1 ] && [ "$QUICK" = 0 ] && echo "    $OUT/PvZ2-Thyme.dmg"
 exit 0

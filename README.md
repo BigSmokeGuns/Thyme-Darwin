@@ -45,6 +45,21 @@ except that the 38 addresses it holds into the game's code had to be found again
 That work lives in [Thyme-AT](https://github.com/BigSmokeGuns/Thyme-AT): `tools/relocate`, with the
 evidence for every address in `docs/reports/f1-guest-map.md` there.
 
+## Play it
+
+**iPhone or iPad** (iOS 15.5 or later): download `PvZ2-Thyme.ipa` from the releases,
+sign it with your own certificate in Sideloadly, AltStore or Xcode, and open it. The
+game's files are inside the `.ipa`; nothing else has to be copied onto the device.
+[docs/INSTALL-IOS.md](docs/INSTALL-IOS.md) has the steps, and what to send back if it
+does not start.
+
+**Windows on Intel or AMD** (64-bit): download the zip for your version, unpack it,
+put your Thyme APK at `Game\pvz2.apk` and its OBB at
+`Game\main.713.com.ea.game.pvz2_thy.obb` beside `PvZ2 Thyme.exe`, and run it. The first
+start converts the game's code for your PC (a window shows how far it is, a few minutes
+on a fast machine); every start after that opens at once. Windows on ARM uses the ARM64
+program, which needs nothing converted and starts straight away.
+
 ## Status
 
 | | |
@@ -52,8 +67,9 @@ evidence for every address in `docs/reports/f1-guest-map.md` there.
 | Converting the game's code | done, see the workflow log of the first green run |
 | The 38 addresses the runtime holds | done: 36 by exact match, 2 by argument |
 | iOS app | built on CI by `Thyme for iPhone, iPad and Mac` |
-| Windows program | built on CI, ARM64 only; x64 needs a first start |
-| Running on a device | **not yet tried** |
+| Windows x64 program | built on CI by `Thyme for Windows`, smoke tested on a real Windows runner |
+| Windows ARM64 program | built on CI, runs the game's code as it is |
+| Running on a phone or tablet | **not yet tried** |
 | Content, saves, frame rate | not yet measured |
 
 ## Build it yourself

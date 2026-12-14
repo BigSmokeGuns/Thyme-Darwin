@@ -115,9 +115,10 @@ jobs:
             --out out/win-release
           sha256sum out/win-release/*.zip
 
+      # archive: false uploads the .zip as it is, and such an artifact is named after the
+      # file: the steps that take it match on that name.
       - uses: actions/upload-artifact@v7
         with:
-          name: thyme-windows-x64-zip
           path: out/win-release/*.zip
           archive: false
           retention-days: 14
@@ -137,8 +138,9 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: thyme-windows-x64-zip
+          pattern: "*-Windows-x64-*.zip"
           path: game
+          merge-multiple: true
 
       # The game, from the draft release the build reads too. Nothing is committed:
       # the APK and the OBB are EA's, and they stay in that release.
@@ -195,8 +197,9 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: thyme-windows-x64-zip
+          pattern: "*-Windows-x64-*.zip"
           path: release
+          merge-multiple: true
 
       - name: The release
         env:

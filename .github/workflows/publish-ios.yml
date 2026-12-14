@@ -1,0 +1,80 @@
+name: Publish the iOS build
+
+# Takes the .ipa a "Thyme for iPhone, iPad and Mac" run made and puts it in a release,
+# so it can be downloaded without a GitHub login: a workflow artifact needs one, a
+# release asset does not.
+#
+# The .ipa is not signed for any device. Sideloadly, AltStore or Xcode sign it with
+# the player's own certificate on the way in (docs/INSTALL-IOS.md).
+#
+#   run_id  the run to take the .ipa from; empty means the newest one that built it
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "The run to take the .ipa from (empty: the newest green build)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Find the run
+        id: run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          id="${RUN:-$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/thyme.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].id')}"
+          [ -n "$id" ] || { echo "no successful iOS run to take the .ipa from" >&2; exit 1; }
+          echo "run=$id" >> "$GITHUB_OUTPUT"
+          echo "taking the .ipa from run $id"
+
+      - name: The .ipa
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ steps.run.outputs.run }}
+        run: |
+          set -euo pipefail
+          aid="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts" \
+            --jq '.artifacts[] | select(.name | startswith("thyme-ios")) | select(.expired | not) | .id' | head -1)"
+          [ -n "$aid" ] || { echo "run $RUN has no thyme-ios artifact that has not expired" >&2; exit 1; }
+          mkdir -p out
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$aid/zip" > ios.zip
+          unzip -q -o ios.zip -d out
+          ls -lh out
+          ipa="$(find out -name '*.ipa' | head -1)"
+          [ -n "$ipa" ] || { echo "no .ipa in the artifact" >&2; exit 1; }
+          echo "ipa=$ipa" >> "$GITHUB_ENV"
+
+      - name: The release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          . scripts/app-version.sh
+          obb="$(python3 -c 'import json,glob;print(json.load(open(glob.glob("data/game-*.json")[0]))["obb_name"])')"
+          tag="ios-v$APP_VERSION"
+          body="$(printf '%s\n' \
+            "The iPhone and iPad build of PvZ2: Thyme ($GAME_VERSION)." "" \
+            "PvZ2-Thyme.ipa is not signed for your device: Sideloadly, AltStore or Xcode" \
+            "sign it with your own certificate. docs/INSTALL-IOS.md in the repository has" \
+            "the steps, the log to send back if it does not start, and what the first" \
+            "start should say." "" \
+            "It needs iOS 15.5 or later. The game's own data ($obb, 870 MB) is" \
+            "not in the .ipa: it goes in through the app's Documents folder, as the" \
+            "install doc says.")"
+          gh release view "$tag" >/dev/null 2>&1 || \
+            gh release create "$tag" --title "Thyme for iPhone and iPad $APP_VERSION" --notes "$body" --prerelease
+          gh release upload "$tag" "$ipa" --clobber
+          gh release view "$tag" --json assets --jq '.assets[] | "\(.name) \(.size)"'

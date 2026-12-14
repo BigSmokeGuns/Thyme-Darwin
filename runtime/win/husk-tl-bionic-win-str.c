@@ -55,6 +55,44 @@ static size_t b_strxfrm_l(char *d, const char *s, size_t n, void *l) { (void)l; 
 static void *b___memmove_chk(void *d, const void *s, size_t n, size_t dn) { (void)dn; return memmove(d, s, n); }
 static size_t b___strlen_chk(const char *s, size_t n) { (void)n; return strlen(s); }
 
+/* FORTIFY's checked copies: bionic has them, Windows' C library does not, and libPVZ2's build
+ * sets _FORTIFY_SOURCE, so its own loads and stores go through these. Called with the length
+ * the compiler proved the buffer has; Android aborts when that is exceeded, this reports it
+ * once and copies anyway, which is what the caller asked for. */
+static void *b___memcpy_chk(void *d, const void *s, size_t n, size_t dn)
+{
+    if (n > dn) tl_log_line("bionic: __memcpy_chk writes %zu into %zu", n, dn);
+    return memcpy(d, s, n);
+}
+static void *b___memset_chk(void *d, int c, size_t n, size_t dn)
+{
+    if (n > dn) tl_log_line("bionic: __memset_chk writes %zu into %zu", n, dn);
+    return memset(d, c, n);
+}
+static char *b___strcpy_chk(char *d, const char *s, size_t dn)
+{
+    size_t n = strlen(s) + 1;
+    if (n > dn) tl_log_line("bionic: __strcpy_chk writes %zu into %zu", n, dn);
+    return strcpy(d, s);
+}
+static char *b___strcat_chk(char *d, const char *s, size_t dn)
+{
+    size_t n = strlen(d) + strlen(s) + 1;
+    if (n > dn) tl_log_line("bionic: __strcat_chk writes %zu into %zu", n, dn);
+    return strcat(d, s);
+}
+static char *b___stpcpy_chk(char *d, const char *s, size_t dn)
+{
+    size_t n = strlen(s) + 1;
+    if (n > dn) tl_log_line("bionic: __stpcpy_chk writes %zu into %zu", n, dn);
+    return strcpy(d, s) + n - 1;
+}
+static char *b___strncpy_chk(char *d, const char *s, size_t n, size_t dn)
+{
+    if (n > dn) tl_log_line("bionic: __strncpy_chk writes %zu into %zu", n, dn);
+    return strncpy(d, s, n);
+}
+
 /* Linux's messages for Linux's numbers */
 static const char *g_errstr[] = {
     "Success", "Operation not permitted", "No such file or directory", "No such process", "Interrupted system call",
@@ -261,6 +299,10 @@ static v2u64 b_wcstold(const gwchar *s, gwchar **end) { return quad_from_double(
 /* ---------------------------------------------------------------- numbers */
 
 static int64_t b_atol(const char *s) { return strtoll(s, NULL, 10); }
+/* atoll: Android's libc has it, and Windows' has only _atoi64. */
+static int64_t b_atoll(const char *s) { return strtoll(s, NULL, 10); }
+/* difftime: the guest's time_t is 64-bit, as is the one here; the answer is a double of seconds. */
+static double b_difftime(int64_t a, int64_t b) { return (double)a - (double)b; }
 static int64_t b_strtol(const char *s, char **e, int base) { errno = 0; long long v = strtoll(s, e, base); if (errno == ERANGE) GERR(G_ERANGE); return v; }
 static uint64_t b_strtoul(const char *s, char **e, int base) { errno = 0; unsigned long long v = strtoull(s, e, base); if (errno == ERANGE) GERR(G_ERANGE); return v; }
 static int64_t b_strtoll_l(const char *s, char **e, int base, void *l) { (void)l; return strtoll(s, e, base); }
@@ -406,6 +448,13 @@ extern void tl_va_snprintf(void), tl_va_sprintf(void), tl_va_sscanf(void), tl_va
 static int b_vsnprintf(char *buf, size_t n, const char *fmt, tl_va_list *ap) { tl_va_list c = *ap; return tl_format(buf, n, fmt, &c); }
 static int b_vsprintf(char *buf, const char *fmt, tl_va_list *ap) { tl_va_list c = *ap; return tl_format(buf, (size_t)1 << 30, fmt, &c); }
 static int b___vsnprintf_chk(char *buf, size_t n, int flags, size_t slen, const char *fmt, tl_va_list *ap) { (void)flags; (void)slen; return b_vsnprintf(buf, n, fmt, ap); }
+/* __vsprintf_chk(dst, flags, dst_len, fmt, ap): the buffer's size is the fourth argument, so that is the bound. */
+static int b___vsprintf_chk(char *buf, int flags, size_t slen, const char *fmt, tl_va_list *ap)
+{
+    (void)flags;
+    tl_va_list c = *ap;
+    return tl_format(buf, slen ? slen : ((size_t)1 << 30), fmt, &c);
+}
 static int b_vasprintf(char **out, const char *fmt, tl_va_list *ap)
 {
     tl_va_list a = *ap, b = *ap;
@@ -513,6 +562,9 @@ const tl_bionic_entry tl_tab_win_str[] = {
     TL_WRAP("strtok_r", b_strtok_r), TL_WRAP("strcoll_l", b_strcoll_l), TL_WRAP("strxfrm_l", b_strxfrm_l),
     TL_WRAP("strerror", b_strerror), TL_WRAP("strerror_r", b_strerror_r),
     TL_WRAP("__memmove_chk", b___memmove_chk), TL_WRAP("__strlen_chk", b___strlen_chk),
+    TL_WRAP("__memcpy_chk", b___memcpy_chk), TL_WRAP("__memset_chk", b___memset_chk),
+    TL_WRAP("__strcpy_chk", b___strcpy_chk), TL_WRAP("__strncpy_chk", b___strncpy_chk),
+    TL_WRAP("__strcat_chk", b___strcat_chk), TL_WRAP("__stpcpy_chk", b___stpcpy_chk),
     TL_WRAP("isalnum", isalnum), TL_WRAP("isalpha", isalpha), TL_WRAP("isupper", isupper), TL_WRAP("islower", islower),
     TL_WRAP("isdigit", isdigit), TL_WRAP("ispunct", ispunct), TL_WRAP("isgraph", isgraph), TL_WRAP("isblank", isblank), TL_WRAP("iscntrl", iscntrl), TL_WRAP("isprint", isprint),
     TL_WRAP("isspace", isspace), TL_WRAP("isxdigit", isxdigit), TL_WRAP("tolower", tolower), TL_WRAP("toupper", toupper),
@@ -535,7 +587,7 @@ const tl_bionic_entry tl_tab_win_str[] = {
     TL_WRAP("wcstol", b_wcstol), TL_WRAP("wcstoll", b_wcstoll), TL_WRAP("wcstoul", b_wcstoul), TL_WRAP("wcstoull", b_wcstoull),
     TL_WRAP("wcstod", b_wcstod), TL_WRAP("wcstof", b_wcstof), TL_WRAP("wcstold", b_wcstold),
     TL_WRAP("strtold", b_strtold), TL_WRAP("strtold_l", b_strtold_l),
-    TL_WRAP("atof", atof), TL_WRAP("atoi", atoi), TL_WRAP("atol", b_atol), TL_WRAP("strtod", strtod), TL_WRAP("strtof", strtof),
+    TL_WRAP("atof", atof), TL_WRAP("atoi", atoi), TL_WRAP("atol", b_atol), TL_WRAP("atoll", b_atoll), TL_WRAP("strtod", strtod), TL_WRAP("strtof", strtof),
     TL_WRAP("strtol", b_strtol), TL_WRAP("strtoll", strtoll), TL_WRAP("strtoul", b_strtoul), TL_WRAP("strtoull", strtoull),
     TL_WRAP("strtoll_l", b_strtoll_l), TL_WRAP("strtoull_l", b_strtoull_l),
     TL_WRAP("localeconv", b_localeconv), TL_WRAP("newlocale", b_newlocale), TL_WRAP("freelocale", b_freelocale),
@@ -543,11 +595,11 @@ const tl_bionic_entry tl_tab_win_str[] = {
     TL_DATA("timezone", &g_timezone),
     TL_WRAP("gmtime_r", b_gmtime_r), TL_WRAP("localtime_r", b_localtime_r), TL_WRAP("gmtime", b_gmtime), TL_WRAP("localtime", b_localtime),
     TL_WRAP("mktime", b_mktime), TL_WRAP("timegm", b_timegm), TL_WRAP("strftime", b_strftime), TL_WRAP("strftime_l", b_strftime_l),
-    TL_WRAP("ctime", b_ctime), TL_WRAP("time", b_time), TL_WRAP("clock_gettime", b_clock_gettime), TL_WRAP("gettimeofday", b_gettimeofday),
+    TL_WRAP("ctime", b_ctime), TL_WRAP("time", b_time), TL_WRAP("difftime", b_difftime), TL_WRAP("clock_gettime", b_clock_gettime), TL_WRAP("gettimeofday", b_gettimeofday),
     TL_WRAP("clock", b_clock), TL_WRAP("nanosleep", b_nanosleep), TL_WRAP("usleep", b_usleep),
     TL_WRAP("snprintf", tl_va_snprintf), TL_WRAP("sprintf", tl_va_sprintf), TL_WRAP("sscanf", tl_va_sscanf),
     TL_WRAP("swprintf", tl_va_swprintf), TL_WRAP("swscanf", tl_va_swscanf), TL_WRAP("vsnprintf", b_vsnprintf),
-    TL_WRAP("vsprintf", b_vsprintf), TL_WRAP("__vsnprintf_chk", b___vsnprintf_chk), TL_WRAP("vasprintf", b_vasprintf),
+    TL_WRAP("vsprintf", b_vsprintf), TL_WRAP("__vsnprintf_chk", b___vsnprintf_chk), TL_WRAP("__vsprintf_chk", b___vsprintf_chk), TL_WRAP("vasprintf", b_vasprintf),
     TL_WRAP("vsscanf", b_vsscanf), TL_WRAP("vswprintf", b_vswprintf),
     TL_WRAP("setjmp", tl_win_setjmp), TL_WRAP("sigsetjmp", tl_win_setjmp), TL_WRAP("_setjmp", tl_win_setjmp),
     TL_WRAP("longjmp", tl_win_longjmp), TL_WRAP("siglongjmp", tl_win_longjmp), TL_WRAP("_longjmp", tl_win_longjmp),

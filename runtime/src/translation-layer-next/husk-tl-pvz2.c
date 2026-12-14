@@ -2769,12 +2769,22 @@ bool tl_pvz2_start(const tl_ga_config *cfg)
     else tl_log_line("pvz2: the writable view stayed W^X; static trampolines may fault");
 
     /* The game's own static initialisers, then JNI_OnLoad (the Switch port's
-     * order: so_execute_init_array(game) before game_onload). */
-    if (!tl_ld_init(cxx) || !tl_ld_init(nimble) || !tl_ld_init(game)) {
+     * order: so_execute_init_array(game) before game_onload).
+     *
+     * libNimble's JNI_OnLoad comes first, before those initialisers. Its getEnv() reaches the
+     * JavaVM through a global that JNI_OnLoad stores (libNimble.so: `str x0, [x9, #8]`), and
+     * Thyme's 10.0.1 build asks for a class from inside its own constructors -- so the VM has
+     * to be there by then, or the first lookup reads through a null JavaVM. Reflourished's
+     * 2022-01 build never asked that early, which is why upstream's order did without this. */
+    if (!tl_ld_init(cxx) || !tl_ld_init(nimble)) {
         tl_log_line("pvz2: constructors failed");
         return false;
     }
-    onload(nimble);
+    if (onload(nimble) < 0) tl_log_line("pvz2: libNimble has no JNI_OnLoad");
+    if (!tl_ld_init(game)) {
+        tl_log_line("pvz2: constructors failed");
+        return false;
+    }
     if (onload(game) < 0) tl_log_line("pvz2: libPVZ2 has no JNI_OnLoad");
 
     /* Reflourished's own library: loaded and initialised after the game's

@@ -23,7 +23,7 @@
 
 ## 这是什么
 
-[Thyme](https://github.com/BigSmokeGuns/Thyme-AT) 是《植物大战僵尸2》的 Android 模组，基于
+[Thyme](https://github.com/BigSmokeGuns/Thyme-AT) 是《植物大战僵尸2》的 Android 模组，由 **某个Tony，千亿_JK，华人天下游** 制作，基于
 国际版 10.0.1 制作。本仓库把这个模组移植到 Apple 的系统和 Windows 上。
 
 它是 [Reflourished-Darwin](https://github.com/oenderg/Reflourished-Darwin)（oenderg 作）的 fork。

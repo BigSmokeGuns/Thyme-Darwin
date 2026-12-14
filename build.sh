@@ -10,7 +10,7 @@
 # (the IPA is about 60 MB, the Mac disk image about 65 MB): they download it themselves
 # on their first launch. --quick reuses the game's converted code from the last
 # build in the same --out and skips the disk image: the fast loop while working
-# on runtime/. VERSION sets our version; data/game-1.5.0.json sets the game version.
+# on runtime/. VERSION sets our version; data/game-1.0.thy.json sets the game version.
 # --reuse-converted reuses the converted code but still makes the disk image (release variants).
 # scripts/package-release.sh gives the IPA and DMG their versioned release names.
 # APP_BUILD overrides the build number (default: major*10000 + minor*100 + patch).
@@ -53,8 +53,8 @@ mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 WORK="$OUT/.work"
 mkdir -p "$WORK"
-GAME="${GAME_JSON:-$ROOT/data/game-1.5.0.json}"
-HOOKS="${HOOKS_JSON-$ROOT/data/hooks-1.5.0.json}"
+GAME="${GAME_JSON:-$ROOT/data/game-1.0.thy.json}"
+HOOKS="${HOOKS_JSON-$ROOT/data/hooks-1.0.thy.json}"
 json() { python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(eval(sys.argv[2]))" "$GAME" "$1"; }
 has() { python3 -c "import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if d.get(sys.argv[2]) else 1)" "$GAME" "$1"; }
 step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }

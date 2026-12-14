@@ -91,7 +91,7 @@ OpenSL ES for sound. The host app is thin.
 ## Limits
 
 - iOS 15.5 or later, and the IPA has to be signed for your device with whatever you normally use.
-- Saves from the Android version are not read. This port starts a new profile.
+- This save may not be fully compatible with the Android version. Starting a new game is recommended.
 - The Windows program is ARM64 today. The x64 build translates the game's code on its first start,
   which takes a while.
 - Game files are never in this repository and never will be. You need your own copy of the mod.

@@ -4,12 +4,15 @@
 #   scripts/check-repo.sh
 #
 # - the release notes for VERSION exist;
-# - the game version (data/game-<version>.json) is the one build.sh, the runtime, the version
-#   script and the README use, including the README badge's link to the mod's changelog (and a
-#   warning when the Windows smoke test has no picture for it);
-# - every DLL the x64 Windows build ships has its license in runtime/win/licenses;
+# - the game description is one data/game-<version>.json, its hooks file sits beside it, and
+#   build.sh, the version script, the driver and the README all name that version (and a warning
+#   when the Windows smoke test has no picture for it);
+# - every DLL the x64 Windows build ships has its licence in runtime/win/licenses;
 # - sparkle/public-key is a 32-byte Ed25519 key, and both Windows builds and the Mac build read it;
-# - the release text builds for a release with all seven files.
+# - no U+2014 in prose: the house style says hyphen, and a stray dash is invisible in review.
+#
+# The release-text check this fork inherited described the other mod's seven files by name, so it
+# is gone; scripts/release-notes.py is still here for when this port has something to publish.
 #
 # Prints each problem and exits 1 if there is any.
 set -uo pipefail
@@ -27,22 +30,22 @@ if [ "${#games[@]}" -ne 1 ]; then
     problem "expected one data/game-*.json, found ${#games[@]}: ${games[*]}"
 else
     G="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "${games[0]}")"
+    NAME="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("name") or "")' "${games[0]}")"
+    [ -n "$NAME" ] || problem "${games[0]} has no name to print in messages"
     [ "${games[0]}" = "data/game-$G.json" ] || problem "${games[0]} says version $G"
     [ -f "data/hooks-$G.json" ] || problem "data/hooks-$G.json is missing (the game is $G)"
     for f in build.sh scripts/app-version.sh runtime/src/translation-layer-next/husk-tl-pvz2.c; do
         grep -q "$G" "$f" || problem "$f does not mention the game version $G"
     done
-    grep -q "/badge/PvZ2%20Reflourished-$G-" README.md || problem "the README badge does not say $G"
-    SERIES="${G%.*}.x"
-    grep -q "reflourished.fandom.com/wiki/Changelogs/Version_$SERIES" README.md ||
-        problem "the README badge does not link to the changelog of $SERIES"
-    grep -q "PvZ2 Reflourished $G" README.md || problem "the README's build steps do not name the $G APK"
+    grep -q "badge/PvZ2%20$NAME-$G-" README.md || problem "the README badge does not say $NAME $G"
+    grep -q "PvZ2 $NAME $G\|$NAME $G APK" README.md ||
+        problem "the README's build steps do not name the $NAME $G APK"
     # A warning only: the Windows CI run that makes the new picture starts with this check
     [ -f "runtime/win/smoke/first-$G.png" ] ||
         echo "check-repo: warning: runtime/win/smoke/first-$G.png, the Windows smoke test's picture, is missing (docs/TESTING.md)" >&2
 fi
 
-# The x64 DLLs' licenses (collect-dlls.sh stops the build when the set changes; this says so sooner)
+# The x64 DLLs' licences (collect-dlls.sh stops the build when the set changes; this says so sooner)
 license_of() {
     case "$1" in
         libc++.dll) echo x64/libc++.txt ;;   libwinpthread-1.dll) echo x64/winpthreads.txt ;;
@@ -53,9 +56,9 @@ expected="$(sed -n 's/^EXPECTED="\(.*\)"$/\1/p' runtime/win/x64/collect-dlls.sh)
 for dll in $expected; do
     lic="$(license_of "$dll")"
     if [ -z "$lic" ]; then
-        problem "$dll ships with the x64 build but has no license here: add it to runtime/win/licenses and to this list"
+        problem "$dll ships with the x64 build but has no licence here: add it to runtime/win/licenses and to this list"
     elif [ ! -f "runtime/win/licenses/$lic" ]; then
-        problem "runtime/win/licenses/$lic ($dll's license) is missing"
+        problem "runtime/win/licenses/$lic ($dll's licence) is missing"
     fi
 done
 
@@ -72,27 +75,6 @@ PY
 for f in runtime/win/build-win.sh runtime/win/x64/build-x64.sh runtime/tools/regress/build-macos-app.sh; do
     grep -q "sparkle/public-key" "$f" || problem "$f does not take its update key from sparkle/public-key"
 done
-
-# The release text, for a release with every kind of file
-tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
-P="PvZ2-Reflourished-${G:-0}-Darwin-$VERSION"
-python3 - "$tmp/assets.json" "$P" <<'PY'
-import json, sys
-ends = ["iOS.ipa", "iOS-Full.ipa", "Mac.dmg", "Mac-Full.dmg", "Windows-Setup.exe", "Windows-x64.zip", "Windows-ARM64.zip"]
-json.dump({"assets": [{"name": f"{sys.argv[2]}-{e}", "size": 1000000} for e in ends]}, open(sys.argv[1], "w"))
-PY
-if python3 scripts/release-notes.py --assets "$tmp/assets.json" --version "$VERSION" --tag "v$VERSION" \
-    --since HEAD > "$tmp/notes.md" 2> "$tmp/err"; then
-    [ "$(grep -c "^| .* | \`$P-" "$tmp/notes.md")" = 7 ] || problem "the release text does not list all seven files"
-    head -1 "$tmp/notes.md" | grep -q '^\*\*Download:\*\* .*Windows' || problem "the release text does not start with the download links"
-    if grep -n '{downloads}\|{repo}' "$tmp/notes.md" >&2; then problem "the release text still has a placeholder"; fi
-else
-    problem "scripts/release-notes.py failed: $(cat "$tmp/err")"
-fi
-# The notes' Updates line (which apps' update feeds move) must name apps the script knows.
-python3 scripts/release-notes.py --updates --version "$VERSION" > /dev/null 2> "$tmp/err" ||
-    problem "$(cat "$tmp/err")"
 
 files="$(git ls-files '*.md' 'release-notes/*' | grep -v -e '^runtime/tools/vendor/' -e '^converter/third_party/')"
 hits="$(printf '%s\n' "$files" | xargs grep -n $'\xe2\x80\x94' 2>/dev/null)"

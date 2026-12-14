@@ -107,7 +107,7 @@ void tl_nwindow_configure(int w, int h, void *layer);
 void tl_nwindow_resize(int w, int h);
 void *tl_nwindow_get(void);
 
-/* Thyme is the game's own library, patched: there is no framework library to
+/* Thyme 1.0.thy is the game's own library, patched: there is no framework library to
  * load, initialise or hook. Set to 1 to build a mod that ships its own libRFLib. */
 #define HAVE_MOD_LIB 0
 

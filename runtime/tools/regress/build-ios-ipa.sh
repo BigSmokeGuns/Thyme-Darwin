@@ -19,7 +19,7 @@ R="$(cd "$(dirname "$0")/../.." && pwd)"
 W="$(cd "$R/../../.." && pwd)"
 OUT="${1:-$R/build/pvz2-ipa}"
 
-GAME_APK="${GAME_APK:-$W/user/PvZ2 Thyme 1.5.0.apk}"
+GAME_APK="${GAME_APK-$W/user/PvZ2 Thyme 1.5.0.apk}"
 GAME_OBB="${GAME_OBB:-/tmp/1.5.0.main.tar}"
 export GAME_APK GAME_OBB
 
@@ -32,10 +32,10 @@ if [ -z "${ICON_PNG:-}" ]; then
         echo "==> taking PvZ2 Thyme's icon out of the apk"
         ICON_PNG="$icon_dir/icon.png"
         bash "$R/../scripts/app-icon.sh" "$GAME_APK" "$ICON_PNG"
-    elif [ -f "$R/../../../docs/banner/icon.png" ]; then
+    elif [ -f "$R/../docs/banner/icon.png" ]; then
         echo "==> the slim app carries no APK: using the repository icon"
         ICON_PNG="$icon_dir/icon.png"
-        cp "$R/../../../docs/banner/icon.png" "$ICON_PNG"
+        cp "$R/../docs/banner/icon.png" "$ICON_PNG"
     else
         echo "==> no APK and no repository icon: the app has no icon"
         ICON_PNG=""

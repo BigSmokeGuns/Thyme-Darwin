@@ -63,7 +63,7 @@ jobs:
             --jq ".[] | select(.draft and .tag_name == \"build-inputs\") | .assets[] | select(.name == \"$apk\") | .id" | head -1)"
           if [ -z "$id" ]; then echo "no $apk in the draft release: the icon stays the one in the repository"; exit 0; fi
           gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "$RUNNER_TEMP/thyme.apk"
-          runtime/win/make-icon.sh "$RUNNER_TEMP/thyme.apk" runtime/win/pvz2.ico \
+          bash runtime/win/make-icon.sh "$RUNNER_TEMP/thyme.apk" runtime/win/pvz2.ico \
             || echo "make-icon.sh failed: the icon stays the one in the repository"
           ls -l runtime/win/pvz2.ico
 
@@ -225,7 +225,10 @@ jobs:
           . scripts/app-version.sh
           obb="$(python3 -c 'import json,glob;print(json.load(open(glob.glob("data/game-*.json")[0]))["obb_name"])')"
           tag="windows-v$APP_VERSION"
-          zip="$(ls release/*.zip)"
+          # The zip is an artifact of its own file name (archive: false), and where the
+          # download puts it depends on that: find it rather than assume.
+          zip="$(find release -type f -name '*.zip' | head -1)"
+          if [ -z "$zip" ]; then echo "no zip under release/:" >&2; find release -ls >&2; exit 1; fi
           body="$(printf '%s\n' \
             "The 64-bit Intel/AMD Windows program for PvZ2: Thyme ($GAME_VERSION)." "" \
             "Unpack the zip, put your Thyme APK at \`Game/pvz2.apk\` and its OBB at" \

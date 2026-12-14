@@ -58,8 +58,18 @@ PY
 # -d '\r': python3 writes \r\n on Windows, and a \r inside the match makes every platform "missing".
 HAVE=" $(tr -d '\r' < "$TMP/have" | tr '\n' ' ') "
 
+# The previous release of this port, from the releases API: the repository also carries
+# the upstream project's v1.x tags, and "the nearest tag" would be one of those -- a
+# page comparing this port against a year of someone else's work.
+SINCE=""
+for t in $(gh release list --exclude-drafts --limit 50 --json tagName --jq '.[].tagName'); do
+    [ "$t" = "$TAG" ] && continue
+    case "$t" in v[0-9]*.[0-9]*.[0-9]*) SINCE="$t"; break ;; esac
+done
+echo "publish-release: changes since '${SINCE}' (empty: this port's first release)"
+
 python3 scripts/release-notes.py --assets "$TMP/assets.json" --version "$APP_VERSION" \
-    --tag "$TAG" --repo "$REPO" > "$TMP/notes.md"
+    --tag "$TAG" --repo "$REPO" --since "$SINCE" > "$TMP/notes.md"
 sed -n '1,10p' "$TMP/notes.md"
 gh release edit "$TAG" --title "$TITLE" --notes-file "$TMP/notes.md"
 

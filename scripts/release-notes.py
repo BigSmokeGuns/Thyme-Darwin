@@ -124,8 +124,13 @@ def git(*args):
 
 
 def all_changes(tag, since, repo):
-    """The feat/fix/perf commits since the previous tag, grouped; None for the first release."""
-    if not since:
+    """The feat/fix/perf commits since the previous tag, grouped; None for the first release.
+
+    --since "" means this port has no earlier release: a caller that asked the releases
+    API found none, and the repository's own tags are the upstream project's, which
+    would compare a year of someone else's work into this page.
+    """
+    if since is None:
         since = git("describe", "--tags", "--abbrev=0", "--exclude", tag, "HEAD")
     if not since:
         return None

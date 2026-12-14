@@ -1,8 +1,12 @@
 name: Publish the iOS build
 
-# Takes the .ipa a "Thyme for iPhone, iPad and Mac" run made and puts it in a release,
-# so it can be downloaded without a GitHub login: a workflow artifact needs one, a
-# release asset does not.
+# Takes the .ipa a "Thyme for iPhone, iPad and Mac" run made and puts it in the
+# version's release, so it can be downloaded without a GitHub login: a workflow
+# artifact needs one, a release asset does not.
+#
+# The release is v<version>, the same one "Thyme for Windows" puts its zip in, and
+# both files are written by scripts/publish-release.sh: a player picks a version and
+# finds every platform in it, instead of one release per platform.
 #
 # The .ipa is not signed for any device. Sideloadly, AltStore or Xcode sign it with
 # the player's own certificate on the way in (docs/INSTALL-IOS.md).
@@ -26,7 +30,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      # fetch-depth 0: the tags, which the release page lists the changes since.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Find the run
         id: run
@@ -57,24 +64,20 @@ jobs:
           [ -n "$ipa" ] || { echo "no .ipa in the artifact" >&2; exit 1; }
           echo "ipa=$ipa" >> "$GITHUB_ENV"
 
+          # The release is the version's, so the .ipa's own version has to be this
+          # checkout's: a run from another version would file its build under the
+          # wrong tag, and nobody would notice until someone installed it.
+          . scripts/app-version.sh
+          ipa_version="$(python3 scripts/ipa-version.py "$ipa")"
+          echo "the .ipa says $ipa_version, this checkout says $APP_VERSION"
+          if [ "$ipa_version" != "$APP_VERSION" ]; then
+              echo "that run built $ipa_version, not $APP_VERSION: dispatch this workflow from the branch of the version, or pass a run of it" >&2
+              exit 1
+          fi
+
       - name: The release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          . scripts/app-version.sh
-          obb="$(python3 -c 'import json,glob;print(json.load(open(glob.glob("data/game-*.json")[0]))["obb_name"])')"
-          tag="ios-v$APP_VERSION"
-          body="$(printf '%s\n' \
-            "The iPhone and iPad build of PvZ2: Thyme ($GAME_VERSION)." "" \
-            "PvZ2-Thyme.ipa is not signed for your device: Sideloadly, AltStore or Xcode" \
-            "sign it with your own certificate. docs/INSTALL-IOS.md in the repository has" \
-            "the steps, the log to send back if it does not start, and what the first" \
-            "start should say." "" \
-            "It needs iOS 15.5 or later. The game's own data ($obb, 870 MB) is" \
-            "not in the .ipa: it goes in through the app's Documents folder, as the" \
-            "install doc says.")"
-          gh release view "$tag" >/dev/null 2>&1 || \
-            gh release create "$tag" --title "Thyme for iPhone and iPad $APP_VERSION" --notes "$body" --prerelease
-          gh release upload "$tag" "$ipa" --clobber
-          gh release view "$tag" --json assets --jq '.assets[] | "\(.name) \(.size)"'
+          bash scripts/publish-release.sh "$ipa"

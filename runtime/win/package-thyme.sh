@@ -38,7 +38,9 @@ done
 [ -f "$ANGLE/libEGL.dll" ] && [ -f "$ANGLE/libGLESv2.dll" ] || {
     echo "package-thyme: no libEGL.dll and libGLESv2.dll in $ANGLE (runtime/win/fetch-angle.sh x64)" >&2; exit 2; }
 
-NAME="PvZ2-Thyme-$GAME_VERSION-Windows-x64-$VERSION"
+# The version before the platform, and the platform last: that is the shape
+# scripts/release-notes.py reads a release's files by ("-Windows-x64.zip").
+NAME="PvZ2-Thyme-$GAME_VERSION-$VERSION-Windows-x64"
 WORK="$REPO/out/zip-work-thyme"
 DIR="$WORK/x64"
 mkdir -p "$OUT"

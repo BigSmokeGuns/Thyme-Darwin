@@ -43,7 +43,8 @@ KINDS = [("-iOS.ipa", "iPhone / iPad"), ("-iOS-Full.ipa", "iPhone / iPad, game d
          ("-Windows-x64.zip", "Windows Intel/AMD, portable"),
          ("-Windows-ARM64.zip", "Windows on ARM, portable")]
 # The one-click line at the top: the file most people want on each platform
-QUICK = [("-iOS.ipa", "iPhone / iPad"), ("-Mac.dmg", "Mac"), ("-Windows-Setup.exe", "Windows")]
+QUICK = [("-iOS.ipa", "iPhone / iPad"), ("-Mac.dmg", "Mac"), ("-Windows-Setup.exe", "Windows"),
+         ("-Windows-x64.zip", "Windows")]
 
 
 # The apps a release can update, the names the Updates line may use for each, and the files

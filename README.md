@@ -51,13 +51,16 @@ evidence for every address in `docs/reports/f1-guest-map.md` there.
 
 ## Play it
 
-**iPhone or iPad** (iOS 15.5 or later): download `PvZ2-Thyme.ipa` from the releases,
+Every version's release holds both platforms' files, so pick a version and both are there.
+
+**iPhone or iPad** (iOS 15.5 or later): download the `.ipa` from the release,
 sign it with your own certificate in Sideloadly, AltStore or Xcode, and open it. The
 game's files are inside the `.ipa`; nothing else has to be copied onto the device.
 [docs/INSTALL-IOS.md](docs/INSTALL-IOS.md) has the steps, and what to send back if it
 does not start.
 
-**Windows on Intel or AMD** (64-bit): download the zip for your version, unpack it,
+**Windows on Intel or AMD** (64-bit): download the `-Windows-x64.zip` from the same
+release, unpack it,
 put your Thyme APK at `Game\pvz2.apk` and its OBB at
 `Game\main.713.com.ea.game.pvz2_thy.obb` beside `PvZ2 Thyme.exe`, and run it. The first
 start converts the game's code for your PC (a window shows how far it is, a few minutes

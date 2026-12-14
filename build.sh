@@ -16,7 +16,7 @@
 # APP_BUILD overrides the build number (default: major*10000 + minor*100 + patch).
 # The results land in out/ (or --out):
 #
-#   PvZ2-Thyme.ipa          for iPhone and iPad (sign it with your sideloader)
+#   PvZ2-Thyme-<game>-<version>-iOS.ipa    for iPhone and iPad (sign it with your sideloader)
 #   PvZ2-Thyme-sim.app      for the iOS Simulator (Apple silicon, --ios-sim)
 #   PvZ2 Thyme.app          for the Mac (Apple silicon)
 #   PvZ2-Thyme.dmg          the same app in a disk image, ready to share
@@ -177,7 +177,10 @@ if [ "$WANT_IOS" = 1 ] || [ "$WANT_IOS_SIM" = 1 ]; then
         AOT_DYLIB_DIR="$WORK/ios-dylibs" BUNDLE_ID="${BUNDLE_ID:-io.github.bigsmokeguns.thyme-darwin}" \
             bash "$ROOT/runtime/tools/regress/build-ios-ipa.sh" "$WORK/ios"
         [ -f "$WORK/ios/PvZ2.ipa" ] || { echo "the iOS build failed (see above)" >&2; exit 1; }
-        mv -f "$WORK/ios/PvZ2.ipa" "$OUT/PvZ2-Thyme.ipa"
+        # The name ends with the platform, as the Windows zip's does: that is the shape
+        # scripts/release-notes.py reads a release's files by, and the release of a version
+        # lists both platforms' files side by side.
+        mv -f "$WORK/ios/PvZ2.ipa" "$OUT/PvZ2-Thyme-$GAME_VERSION-$APP_VERSION-iOS.ipa"
     fi
 
     if [ "$WANT_IOS_SIM" = 1 ]; then
@@ -229,7 +232,7 @@ if [ "$WANT_MAC" = 1 ]; then
 fi
 
 step "done"
-[ "$WANT_IOS" = 1 ] && echo "    $OUT/PvZ2-Thyme.ipa"
+[ "$WANT_IOS" = 1 ] && echo "    $OUT/PvZ2-Thyme-$GAME_VERSION-$APP_VERSION-iOS.ipa"
 [ "$WANT_IOS_SIM" = 1 ] && echo "    $OUT/PvZ2-Thyme-sim.app"
 [ "$WANT_MAC" = 1 ] && echo "    $OUT/PvZ2 Thyme.app"
 [ "$WANT_MAC" = 1 ] && [ "$QUICK" = 0 ] && echo "    $OUT/PvZ2-Thyme.dmg"

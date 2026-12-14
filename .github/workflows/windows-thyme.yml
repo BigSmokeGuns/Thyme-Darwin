@@ -5,11 +5,14 @@ name: Thyme for Windows
 # are never in the repository: the smoke test reads them from the draft release
 # "build-inputs", and the zip ships neither.
 #
-#   windows-x64.yml  ->  PvZ2-Thyme-1.0.thy-Windows-x64-<version>.zip
+#   ->  PvZ2-Thyme-1.0.thy-Windows-x64-<version>.zip, in release v<version>
 #
 # The zip has no game in it: the player puts their APK and OBB in Game/ beside the
 # program (runtime/win/package-thyme.sh's README says so). That keeps this workflow
 # out of the business of shipping 913 MB of EA's files, and keeps the download small.
+#
+# The release is the version's, not this workflow's: "Publish the iOS build" puts the
+# .ipa in the same v<version> page (scripts/publish-release.sh).
 
 on:
   workflow_dispatch:
@@ -131,12 +134,13 @@ jobs:
             --out out/win-release
           sha256sum out/win-release/*.zip
 
-      # archive: false uploads the .zip as it is, and such an artifact is named after the
-      # file: the steps that take it match on that name.
+      # The folder, not the .zip inside it: an artifact of one file comes back with that file
+      # unpacked, which is how 0.1.1's Release job ended up holding the program and no zip.
+      # A named artifact of a folder downloads as the folder, so the zip is where it says.
       - uses: actions/upload-artifact@v7
         with:
-          path: out/win-release/*.zip
-          archive: false
+          name: thyme-windows-x64
+          path: out/win-release
           retention-days: 14
           if-no-files-found: error
 
@@ -154,9 +158,17 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          pattern: "*-Windows-x64-*.zip"
-          path: game
-          merge-multiple: true
+          name: thyme-windows-x64
+          path: zip
+
+      # What the player does with it: unpack, put the game beside the program.
+      - name: Unpack
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $z = Get-ChildItem -LiteralPath zip -Filter *.zip | Select-Object -First 1
+          if (-not $z) { throw "no zip in the artifact" }
+          Expand-Archive -LiteralPath $z.FullName -DestinationPath game
+          Get-ChildItem game | Format-Table Name, Length
 
       # The game, from the draft release the build reads too. Nothing is committed:
       # the APK and the OBB are EA's, and they stay in that release.
@@ -209,33 +221,23 @@ jobs:
       (needs.smoke.result == 'success' || needs.smoke.result == 'skipped')
     runs-on: ubuntu-24.04
     steps:
+      # fetch-depth 0: the tags, which the release page lists the changes since.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - uses: actions/download-artifact@v8
         with:
-          pattern: "*-Windows-x64-*.zip"
+          name: thyme-windows-x64
           path: release
-          merge-multiple: true
 
+      # One release per version, shared with "Publish the iOS build": whoever gets there
+      # first makes v<version>, the other adds its file to the same page.
       - name: The release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          . scripts/app-version.sh
-          obb="$(python3 -c 'import json,glob;print(json.load(open(glob.glob("data/game-*.json")[0]))["obb_name"])')"
-          tag="windows-v$APP_VERSION"
-          # The zip is an artifact of its own file name (archive: false), and where the
-          # download puts it depends on that: find it rather than assume.
           zip="$(find release -type f -name '*.zip' | head -1)"
-          if [ -z "$zip" ]; then echo "no zip under release/:" >&2; find release -ls >&2; exit 1; fi
-          body="$(printf '%s\n' \
-            "The 64-bit Intel/AMD Windows program for PvZ2: Thyme ($GAME_VERSION)." "" \
-            "Unpack the zip, put your Thyme APK at \`Game/pvz2.apk\` and its OBB at" \
-            "\`Game/$obb\` beside \`PvZ2 Thyme.exe\`, then run it. The first start" \
-            "translates the game for your PC and keeps the result; later starts open at once." "" \
-            "Nothing from EA is in this zip.")"
-          gh release view "$tag" >/dev/null 2>&1 || \
-            gh release create "$tag" --title "Thyme for Windows $APP_VERSION" --notes "$body" --prerelease
-          gh release upload "$tag" "$zip" --clobber
-          gh release view "$tag" --json assets --jq '.assets[] | "\(.name) \(.size)"'
+          [ -n "$zip" ] || { echo "no zip under release/:" >&2; find release -ls >&2; exit 1; }
+          bash scripts/publish-release.sh "$zip"

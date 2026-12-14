@@ -9,7 +9,8 @@ Needs iOS 15.5 or later, and a 64-bit device (anything from the iPhone 6s on).
 
 ## 1. Get the .ipa
 
-From the repository's releases: `PvZ2-Thyme.ipa`, about 900 MB.
+From the repository's releases: `PvZ2-Thyme-1.0.thy-<version>-iOS.ipa`, about 900 MB, in
+the same release as the version's Windows zip.
 
 ## 2. Sign and install it
 
@@ -18,7 +19,7 @@ steps on Windows:
 
 1. Install [Sideloadly](https://sideloadly.io) and the Apple driver it asks for
    (Windows only), then plug the device in and tap **Trust**.
-2. Drag `PvZ2-Thyme.ipa` into Sideloadly, type your Apple ID in **Apple account**, press
+2. Drag the `.ipa` into Sideloadly, type your Apple ID in **Apple account**, press
    **Start**. With a free account Sideloadly makes the certificate itself; with a paid
    one, **Advanced Options** takes the `.p12` and its password.
 3. On the device: **Settings > General > VPN & Device Management**, tap your Apple ID,

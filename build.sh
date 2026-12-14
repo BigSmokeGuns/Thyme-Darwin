@@ -175,10 +175,12 @@ if [ "$WANT_IOS" = 1 ] || [ "$WANT_IOS_SIM" = 1 ]; then
         step "building the iOS app"
         # A slim app carries no game at all: the player imports their own APK and OBB
         # (the way the Windows program asks for them). The bundle keeps only the links,
-        # size and sha256 the host needs to fetch and check the OBB, and the icon the
-        # repository ships (the APK is not here to take one from).
+        # size and sha256 the host needs to fetch and check the OBB. The icon still comes
+        # out of the APK (ICON_APK), which is the game's own res/PVZ_Thyme.png -- the APK
+        # is here at build time even when it is not bundled.
         IOS_APK="$APK"; [ "$SLIM" = 1 ] && IOS_APK=""
         GAME_APK="$IOS_APK" GAME_OBB="$IOS_OBB" GAME_CDN_TAR="$CDN" \
+        ICON_APK="$APK" \
         OBB_URLS="$OBB_URLS" OBB_SHA256="$OBB_SHA256" OBB_SIZE="$OBB_SIZE" OBB_NAME="$OBB_NAME" \
         AOT_DYLIB_DIR="$WORK/ios-dylibs" BUNDLE_ID="${BUNDLE_ID:-io.github.bigsmokeguns.thyme-darwin}" \
             bash "$ROOT/runtime/tools/regress/build-ios-ipa.sh" "$WORK/ios"
@@ -189,6 +191,7 @@ if [ "$WANT_IOS" = 1 ] || [ "$WANT_IOS_SIM" = 1 ]; then
     if [ "$WANT_IOS_SIM" = 1 ]; then
         step "building the iOS Simulator app"
         GAME_APK="$IOS_APK" GAME_OBB="$IOS_OBB" GAME_CDN_TAR="$CDN" \
+        ICON_APK="$APK" \
         OBB_URLS="$OBB_URLS" OBB_SHA256="$OBB_SHA256" OBB_SIZE="$OBB_SIZE" OBB_NAME="$OBB_NAME" \
         AOT_DYLIB_DIR="$WORK/ios-dylibs" BUNDLE_ID="${BUNDLE_ID:-io.github.bigsmokeguns.thyme-darwin}" \
         IOS_SIM=1 IOS_SIM_APP="$OUT/PvZ2-Thyme-sim.app" \

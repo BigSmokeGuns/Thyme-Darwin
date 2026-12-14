@@ -26,14 +26,17 @@ export GAME_APK GAME_OBB
 if [ -z "${ICON_PNG:-}" ]; then
     icon_dir="$OUT/icon"
     rm -rf "$icon_dir"; mkdir -p "$icon_dir"
-    # A slim app has no APK to take the game's icon from, so it uses the picture the
-    # repository ships (docs/banner/icon.png). A full app takes the game's own icon.
-    if [ -n "$GAME_APK" ] && [ -f "$GAME_APK" ]; then
+    # The icon always comes out of the APK (its res/PVZ_Thyme.png): ICON_APK points at the
+    # APK even for a slim app, which keeps the APK out of the bundle but still takes the
+    # icon from it. Only when there is no APK at all does it fall back to the repository's
+    # picture (docs/banner/icon.png).
+    icon_apk="${ICON_APK:-$GAME_APK}"
+    if [ -n "$icon_apk" ] && [ -f "$icon_apk" ]; then
         echo "==> taking PvZ2 Thyme's icon out of the apk"
         ICON_PNG="$icon_dir/icon.png"
-        bash "$R/../scripts/app-icon.sh" "$GAME_APK" "$ICON_PNG"
+        bash "$R/../scripts/app-icon.sh" "$icon_apk" "$ICON_PNG"
     elif [ -f "$R/../docs/banner/icon.png" ]; then
-        echo "==> the slim app carries no APK: using the repository icon"
+        echo "==> no APK: using the repository icon"
         ICON_PNG="$icon_dir/icon.png"
         cp "$R/../docs/banner/icon.png" "$ICON_PNG"
     else

@@ -276,6 +276,7 @@ static struct {
 } gq;
 static int gq_ready, gq_failed;
 static unsigned gq_prog, gq_tex;
+static int gq_tw, gq_th;   /* the texture's storage size; a copy of a new size needs it remade */
 
 static void *qload(const char *name) { return a_eglGetProcAddress(name); }
 
@@ -378,6 +379,24 @@ static void q_present(wpresent *e, int dst_w, int dst_h)
 
     gq.ActiveTexture(0x84C0);
     gq.BindTexture(0x0DE1, gq_tex);
+    /* The copy needs the texture's storage made first: glCopyTexSubImage2D of a
+     * texture with no image of its own is INVALID_OPERATION -- a no-op -- and
+     * a texture that never got one samples black, so the window went black
+     * while the game went on (sound, input, frames all fine). The storage is
+     * (re)made when the render size changes, in the pbuffer's own colour
+     * format, which is the format the copy is legal from. */
+    if (gq_tw != e->rw || gq_th != e->rh) {
+        EGLint r = 8, g = 8, b = 8, a = 8;
+        a_eglGetConfigAttrib(e->dpy, e->cfg, 0x3024 /* EGL_RED_SIZE */, &r);
+        a_eglGetConfigAttrib(e->dpy, e->cfg, 0x3023 /* EGL_GREEN_SIZE */, &g);
+        a_eglGetConfigAttrib(e->dpy, e->cfg, 0x3022 /* EGL_BLUE_SIZE */, &b);
+        a_eglGetConfigAttrib(e->dpy, e->cfg, 0x3021 /* EGL_ALPHA_SIZE */, &a);
+        unsigned in = 0x1908 /* GL_RGBA */, ty = 0x1401 /* GL_UNSIGNED_BYTE */;
+        if (r == 5 && g == 6 && b == 5) { in = 0x1907 /* GL_RGB */; ty = 0x8363 /* GL_UNSIGNED_SHORT_5_6_5 */; }
+        else if (!a) { in = 0x1907 /* GL_RGB */; }
+        gq.TexImage2D(0x0DE1, 0, in, e->rw, e->rh, 0, in, ty, NULL);
+        gq_tw = e->rw; gq_th = e->rh;
+    }
     gq.CopyTexSubImage2D(0x0DE1, 0, 0, 0, 0, 0, e->rw, e->rh);
     gq.UseProgram(gq_prog);
     gq.Uniform1i(gq.GetUniformLocation(gq_prog, "u_tex"), 0);

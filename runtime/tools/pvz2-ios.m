@@ -399,13 +399,22 @@ static void crash_name(const char *what, uintptr_t addr)
     crash_print(line);
 }
 
+/* The thread that launches the game, so a fault can say which thread it was on: the
+ * name is set where the thread starts (pthread_getname_np takes a lock, which is not
+ * something a crashing process should bet the whole log on). */
+static pthread_t g_launch_thread;
+static atomic_int g_launch_thread_set;
+
 static void on_crash(int sig, siginfo_t *info, void *context)
 {
     ucontext_t *uc = context;
     uint64_t pc = uc->uc_mcontext->__ss.__pc, lr = uc->uc_mcontext->__ss.__lr;
-    char line[256];
-    snprintf(line, sizeof line, "\nCRASH: signal=%d fault=%p pc=%#llx lr=%#llx\n",
-             sig, info->si_addr, (unsigned long long)pc, (unsigned long long)lr);
+    const char *which = pthread_main_np() ? "main"
+                      : (atomic_load(&g_launch_thread_set) &&
+                         pthread_equal(pthread_self(), g_launch_thread)) ? "PVZ2 launch" : "another";
+    char line[300];
+    snprintf(line, sizeof line, "\nCRASH: signal=%d fault=%p pc=%#llx lr=%#llx thread=%s\n",
+             sig, info->si_addr, (unsigned long long)pc, (unsigned long long)lr, which);
     crash_print(line);
     crash_name("pc", (uintptr_t)pc);
     crash_name("lr", (uintptr_t)lr);
@@ -421,6 +430,15 @@ static void on_crash(int sig, siginfo_t *info, void *context)
         if (next <= fp) break;
         fp = next;
     }
+    /* Hand the fault back to the system. A process that leaves from its own
+     * handler is a *normal exit* to the kernel -- exit status 139 is a number,
+     * not a crash -- and iOS then writes no crash report at all, so there is
+     * nothing to symbolicate and nothing to hand to anyone who can. Resetting
+     * the handler and raising the signal again makes the report real; this log
+     * stays the human-readable half of it. */
+    crash_print("CRASH:   the fault goes back to the system, for its report\n");
+    signal(sig, SIG_DFL);
+    raise(sig);
     _exit(128 + sig);
 }
 
@@ -2243,6 +2261,10 @@ static NSDictionary *obb_info(void)
     int err = pthread_create(&thread, &attr, launch_game, NULL);
     pthread_attr_destroy(&attr);
     if (err) { tl_log_line("ios: cannot create the launch thread (%d)", err); return; }
+    /* Captured here, on the main thread, before the launch thread runs: a fault on
+     * it then says so (see on_crash) instead of blaming the interface. */
+    g_launch_thread = thread;
+    atomic_store(&g_launch_thread_set, 1);
     pthread_detach(thread);
 }
 

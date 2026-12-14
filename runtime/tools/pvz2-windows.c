@@ -85,8 +85,8 @@ int tl_win_obb_ensure(const char *data_dir, const char *exe_dir);
 /* The taskbar's identity for the game. The installer gives its shortcuts the
  * same string, so a pinned or Start menu button shows this jump list too. */
 #define PVZ2_APP_USER_MODEL_ID L"io.github.oenderg.reflourished"
-#define PVZ2_REQUEST_WINDOW_CLASS L"PvZ2ReflourishedRequests"
-#define PVZ2_WINDOW_CLASS L"PvZ2Reflourished"
+#define PVZ2_REQUEST_WINDOW_CLASS L"Pvz2ThymeRequests"
+#define PVZ2_WINDOW_CLASS L"Pvz2Thyme"
 /* A second start asks the running game to do one of these. */
 #define PVZ2_WM_START_ACTION (WM_APP + 19)
 #define PVZ2_WM_PICK_FILE (WM_APP + 20)
@@ -204,7 +204,7 @@ static DWORD WINAPI launch_game(void *arg)
     atomic_store(&g_driver_ok, ok);
     atomic_store(&g_driver_done, 1);
     tl_log_line("windows: driver startup %s", ok ? "complete" : "FAILED");
-    if (!ok) MessageBoxA(g_hwnd, "Reflourished could not start. See pvz2.log in the data folder for details.", "PvZ2 Reflourished", MB_ICONERROR);
+    if (!ok) MessageBoxA(g_hwnd, PVZ2_APP_NAME " could not start. See pvz2.log in the data folder for details.", PVZ2_APP_NAME, MB_ICONERROR);
     return 0;
 }
 
@@ -587,7 +587,7 @@ static void file_picker_show(picker_request *r)
         if (SUCCEEDED(hr)) hr = dialog->lpVtbl->SetOptions(dialog, options | FOS_FORCEFILESYSTEM |
             FOS_NOCHANGEDIR | FOS_PATHMUSTEXIST | (importing ? FOS_FILEMUSTEXIST : FOS_OVERWRITEPROMPT));
         if (SUCCEEDED(hr)) hr = dialog->lpVtbl->SetTitle(dialog,
-            importing ? L"Import into PvZ2 Reflourished" : L"Export from PvZ2 Reflourished");
+            importing ? L"Import into " PVZ2_APP_NAME_W : L"Export from " PVZ2_APP_NAME_W);
         if (SUCCEEDED(hr) && !importing) hr = dialog->lpVtbl->SetFileName(dialog, r->suggested);
         if (SUCCEEDED(hr) && r->kind == TL_PVZ2_PICK_IMPORT_ZIP) {
             COMDLG_FILTERSPEC filter = { L"Quests zip (*.zip)", L"*.zip" };
@@ -791,7 +791,7 @@ static unsigned long long instance_key(const char *path)
 static int instance_claim(DWORD wait_ms)
 {
     wchar_t name[64];
-    swprintf(name, 64, L"Local\\PvZ2Reflourished-%016llx", g_data_key);
+    swprintf(name, 64, L"Local\\Pvz2Thyme-%016llx", g_data_key);
     g_instance_mutex = CreateMutexW(NULL, TRUE, name);
     if (!g_instance_mutex) {
         tl_log_line("windows: no instance mutex (%lu); starting anyway", GetLastError());
@@ -1007,7 +1007,7 @@ static int make_request_window(HINSTANCE inst)
     DWORD style = WS_CAPTION | WS_SYSMENU;
     AdjustWindowRectExForDpi(&r, style, FALSE, 0, dpi);
     int w = r.right - r.left, h = r.bottom - r.top;
-    g_request_window = CreateWindowExW(0, wc.lpszClassName, L"PvZ2 Reflourished", style,
+    g_request_window = CreateWindowExW(0, wc.lpszClassName, PVZ2_APP_NAME_W, style,
                                       (GetSystemMetrics(SM_CXSCREEN) - w) / 2,
                                       (GetSystemMetrics(SM_CYSCREEN) - h) / 2,
                                       w, h, NULL, NULL, inst, NULL);
@@ -1648,12 +1648,12 @@ static void make_badge_window(HINSTANCE inst)
         WNDCLASSEXW bc = { sizeof(bc) };
         bc.lpfnWndProc = badge_proc;
         bc.hInstance = inst;
-        bc.lpszClassName = L"PvZ2ReflourishedBadges";
+        bc.lpszClassName = L"Pvz2ThymeBadges";
         RegisterClassExW(&bc);
         registered = 1;
     }
     g_badge_win = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-                                  L"PvZ2ReflourishedBadges", L"", WS_POPUP,
+                                  L"Pvz2ThymeBadges", L"", WS_POPUP,
                                   0, 0, 1, 1, g_hwnd, NULL, inst, NULL);
 }
 
@@ -1842,17 +1842,17 @@ static void make_pointer_window(HINSTANCE inst)
         WNDCLASSEXW pc = { sizeof(pc) };
         pc.lpfnWndProc = pointer_proc;
         pc.hInstance = inst;
-        pc.lpszClassName = L"PvZ2ReflourishedPointer";
+        pc.lpszClassName = L"Pvz2ThymePointer";
         RegisterClassExW(&pc);
         registered = 1;
     }
     g_pointer_win = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW |
-                                    WS_EX_NOACTIVATE, L"PvZ2ReflourishedPointer", L"", WS_POPUP,
+                                    WS_EX_NOACTIVATE, L"Pvz2ThymePointer", L"", WS_POPUP,
                                     0, 0, 1, 1, g_hwnd, NULL, inst, NULL);
     if (!g_pointer_win)
         tl_log_line("windows: the pointer window could not be made (%lu)", GetLastError());
     g_plant_win = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW |
-                                  WS_EX_NOACTIVATE, L"PvZ2ReflourishedPointer", L"", WS_POPUP,
+                                  WS_EX_NOACTIVATE, L"Pvz2ThymePointer", L"", WS_POPUP,
                                   0, 0, 1, 1, g_hwnd, NULL, inst, NULL);
     if (!g_plant_win)
         tl_log_line("windows: the plant window could not be made (%lu)", GetLastError());
@@ -2719,11 +2719,11 @@ static void make_view(HINSTANCE inst)
         vc.lpfnWndProc = view_proc;
         vc.hInstance = inst;
         vc.hCursor = LoadCursor(NULL, IDC_ARROW);
-        vc.lpszClassName = L"PvZ2ReflourishedView";
+        vc.lpszClassName = L"Pvz2ThymeView";
         RegisterClassExW(&vc);
         registered = 1;
     }
-    g_view = CreateWindowExW(0, L"PvZ2ReflourishedView", L"", WS_CHILD | WS_VISIBLE,
+    g_view = CreateWindowExW(0, L"Pvz2ThymeView", L"", WS_CHILD | WS_VISIBLE,
                              0, 0, 1, 1, g_hwnd, NULL, inst, NULL);
     view_layout();
 }
@@ -3558,7 +3558,7 @@ static HWND make_window(HINSTANCE inst)
         MONITORINFO mi = { .cbSize = sizeof(mi) };
         if (GetMonitorInfoW(mon, &mi)) {
             g_fullscreen = 1;
-            parent = CreateWindowExW(0, wc.lpszClassName, L"PvZ2 Reflourished", WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN,
+            parent = CreateWindowExW(0, wc.lpszClassName, PVZ2_APP_NAME_W, WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN,
                                      mi.rcMonitor.left, mi.rcMonitor.top,
                                      mi.rcMonitor.right - mi.rcMonitor.left,
                                      mi.rcMonitor.bottom - mi.rcMonitor.top,
@@ -3568,7 +3568,7 @@ static HWND make_window(HINSTANCE inst)
         }
     }
     g_fullscreen = 0;
-    parent = CreateWindowExW(0, wc.lpszClassName, L"PvZ2 Reflourished", WINDOW_STYLE,
+    parent = CreateWindowExW(0, wc.lpszClassName, PVZ2_APP_NAME_W, WINDOW_STYLE,
                              wr.left, wr.top, wr.right - wr.left, wr.bottom - wr.top,
                              NULL, NULL, inst, NULL);
     if (parent) { g_hwnd = parent; startup_layout_from_window(); make_view(inst); make_badge_window(inst); }
@@ -3823,7 +3823,7 @@ static void show_progress_window(HINSTANCE inst)
     wc.hInstance = inst;
     wc.hCursor = LoadCursor(NULL, IDC_ARROW);
     wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
-    wc.lpszClassName = L"PvZ2ReflourishedPrepare";
+    wc.lpszClassName = L"Pvz2ThymePrepare";
     RegisterClassExW(&wc);
 
     UINT dpi = g_hwnd ? GetDpiForWindow(g_hwnd) : 0;
@@ -3871,7 +3871,7 @@ static void show_progress_window(HINSTANCE inst)
     g_progress_bootstrap = 0.0;
     g_progress_estimate = 0.0;
     g_progress_have_estimate = 0;
-    HWND hwnd = CreateWindowExW(WS_EX_DLGMODALFRAME, L"PvZ2ReflourishedPrepare", L"PvZ2 Reflourished",
+    HWND hwnd = CreateWindowExW(WS_EX_DLGMODALFRAME, L"Pvz2ThymePrepare", PVZ2_APP_NAME_W,
                                 WS_CAPTION | WS_SYSMENU, x, y, w, h, g_hwnd, NULL, inst, NULL);
     if (!hwnd) return;
     pvz2_window_app_id(hwnd);
@@ -4054,8 +4054,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
         char roaming[MAX_PATH] = ".", local[MAX_PATH] = ".";
         if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_APPDATA, NULL, 0, roaming))) slashes(roaming);
         if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, local))) slashes(local);
-        join(g_saves, sizeof(g_saves), roaming, "PvZ2 Reflourished");
-        join(g_data, sizeof(g_data), local, "PvZ2 Reflourished");
+        join(g_saves, sizeof(g_saves), roaming, PVZ2_APP_NAME);
+        join(g_data, sizeof(g_data), local, PVZ2_APP_NAME);
     }
     /* Absolute paths, so the mutex, the jump list's --data and a second start
      * all name the same folder. */
@@ -4087,7 +4087,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
         set_app_id();
         if (!instance_send(start_action))
             MessageBoxW(NULL, L"This copy is already starting, but has not answered yet.\nPlease try its taskbar action again in a moment.",
-                        L"PvZ2 Reflourished", MB_OK | MB_ICONINFORMATION);
+                        PVZ2_APP_NAME_W, MB_OK | MB_ICONINFORMATION);
         return 0;
     }
     {
@@ -4115,7 +4115,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
      * an empty "sdcard" folder beside the program. */
     if (SetCurrentDirectoryA(g_data)) tl_log_line("windows: the current folder is the data folder");
     tl_log_line("windows: %s mode", mode);
-    tl_log_line("windows: PvZ2 Reflourished %s, %s", PVZ2_APP_VERSION,
+    tl_log_line("windows: " PVZ2_APP_NAME " %s, %s", PVZ2_APP_VERSION,
                 pvz2_updates_built_in() ? "the installed build (with WinSparkle)" : "the portable build (no updater)");
     log_device();
     tl_log_line("windows: settings file %s", g_settings_path);
@@ -4189,14 +4189,14 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
     char err[200] = "";
     if (!tl_xmem_open((size_t)2048 << 20, err, sizeof(err))) {
         tl_log_line("windows: no executable memory: %s", err);
-        MessageBoxA(NULL, err, "PvZ2 Reflourished", MB_ICONERROR);
+        MessageBoxA(NULL, err, PVZ2_APP_NAME, MB_ICONERROR);
         return 1;
     }
 #if defined(__x86_64__)
     /* x86-64: the stub page the translated code reaches the host through (husk-tl-x64.c) */
     if (!tl_x64_open(err, sizeof(err))) {
         tl_log_line("windows: %s", err);
-        MessageBoxA(NULL, err, "PvZ2 Reflourished", MB_ICONERROR);
+        MessageBoxA(NULL, err, PVZ2_APP_NAME, MB_ICONERROR);
         return 1;
     }
 #endif

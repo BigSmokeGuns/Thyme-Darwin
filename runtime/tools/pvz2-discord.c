@@ -341,6 +341,13 @@ void tl_discord_start(unsigned long long start_unix_ms, const char *app_id_overr
     g.start_ms = start_unix_ms;
     g.pid = tl_discord_process_id();
     set_client_id(&g, app_id_override, log);
+    /* No Discord application of this port's own: better to stay quiet than to borrow
+     * another mod's, which would show its name to the player's friends. */
+    if (!*g.client_id) {
+        if (log) log("discord: no application id for this port; presence stays off");
+        atomic_store_explicit(&g_stopped, true, memory_order_relaxed);
+        return;
+    }
     build_payloads(&g);
     /* Set before the thread exists: with the setting off, not even a connect
      * may slip out before the host's first update reaches the worker. */

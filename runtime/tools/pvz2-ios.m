@@ -24,6 +24,8 @@
  * 3 up, 4 cancel). Landscape only, like the game.
  */
 #import <UIKit/UIKit.h>
+#include <mach-o/dyld.h>
+#include <mach-o/loader.h>
 #import <QuartzCore/CAMetalLayer.h>
 #import <AVFAudio/AVFAudio.h>
 #import <GameController/GameController.h>
@@ -344,13 +346,81 @@ void tl_log_line(const char *fmt, ...)
     pthread_mutex_unlock(&lock);
 }
 
+/* A crash line is only worth reading if it says where. An address like 0x184f08a7c
+ * points into the dyld shared cache, where nothing names it; these resolve an address
+ * to image+offset, which does (libANGLE-shared.dylib+0x1c40 says more than the number).
+ *
+ * Each line goes straight to fd 2 with one write(), so a crash that stops in the middle
+ * of another thread's log line still prints, and no lock is taken: tl_log_line's mutex
+ * may be the thing the crashed thread was holding. */
+static void crash_print(const char *text)
+{
+    size_t left = strlen(text);
+    const char *p = text;
+    while (left > 0) {
+        ssize_t w = write(2, p, left);
+        if (w <= 0) break;
+        p += (size_t)w;
+        left -= (size_t)w;
+    }
+}
+
+static void crash_name(const char *what, uintptr_t addr)
+{
+    char line[320];
+    uint32_t count = _dyld_image_count();
+    for (uint32_t i = 0; i < count; i++) {
+        const struct mach_header_64 *h = (const struct mach_header_64 *)_dyld_get_image_header(i);
+        if (!h || h->magic != MH_MAGIC_64) continue;
+        uintptr_t slide = (uintptr_t)_dyld_get_image_vmaddr_slide(i);
+        const uint8_t *lc = (const uint8_t *)h + sizeof(*h);
+        for (uint32_t c = 0; c < h->ncmds; c++) {
+            const struct load_command *cmd = (const struct load_command *)lc;
+            if (cmd->cmd == LC_SEGMENT_64) {
+                const struct segment_command_64 *seg = (const struct segment_command_64 *)lc;
+                if (!strcmp(seg->segname, "__TEXT")) {
+                    uintptr_t start = (uintptr_t)seg->vmaddr + slide;
+                    if (addr >= start && addr < start + (uintptr_t)seg->vmsize) {
+                        const char *path = _dyld_get_image_name(i);
+                        const char *name = path ? strrchr(path, '/') : NULL;
+                        snprintf(line, sizeof line, "CRASH:   %-5s %#llx = %s+%#llx\n", what,
+                                 (unsigned long long)addr, name ? name + 1 : "?",
+                                 (unsigned long long)(addr - start));
+                        crash_print(line);
+                        return;
+                    }
+                }
+            }
+            lc += cmd->cmdsize;
+        }
+    }
+    snprintf(line, sizeof line, "CRASH:   %-5s %#llx (in no loaded image)\n", what,
+             (unsigned long long)addr);
+    crash_print(line);
+}
+
 static void on_crash(int sig, siginfo_t *info, void *context)
 {
     ucontext_t *uc = context;
-    fprintf(stderr, "\nCRASH: signal=%d fault=%p pc=%#llx lr=%#llx\n",
-            sig, info->si_addr, (unsigned long long)uc->uc_mcontext->__ss.__pc,
-            (unsigned long long)uc->uc_mcontext->__ss.__lr);
-    fflush(stderr);
+    uint64_t pc = uc->uc_mcontext->__ss.__pc, lr = uc->uc_mcontext->__ss.__lr;
+    char line[256];
+    snprintf(line, sizeof line, "\nCRASH: signal=%d fault=%p pc=%#llx lr=%#llx\n",
+             sig, info->si_addr, (unsigned long long)pc, (unsigned long long)lr);
+    crash_print(line);
+    crash_name("pc", (uintptr_t)pc);
+    crash_name("lr", (uintptr_t)lr);
+    /* The thread's own frames, down the frame-pointer chain: ten of them name the
+     * guest's or the driver's call that led here. A chain that is garbage stops it. */
+    uintptr_t *fp = (uintptr_t *)uc->uc_mcontext->__ss.__fp;
+    for (int i = 0; i < 10 && fp; i++) {
+        if ((uintptr_t)fp < 0x1000 || (uintptr_t)fp > 0x7fffffffffffULL || ((uintptr_t)fp & 7)) break;
+        uintptr_t ret = fp[1];
+        if (!ret) break;
+        crash_name("frame", ret);
+        uintptr_t *next = (uintptr_t *)fp[0];
+        if (next <= fp) break;
+        fp = next;
+    }
     _exit(128 + sig);
 }
 

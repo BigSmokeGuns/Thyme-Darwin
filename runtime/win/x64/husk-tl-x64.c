@@ -338,6 +338,17 @@ const char *tl_x64_sig_of(const char *name)
 }
 
 
+/* A function this runtime provides but cannot move arguments for: it answers 0, and says so when called.
+ * The signature table (sigs-tables.inc) is generated from the shim's own tables, so a function added to
+ * the shim without regenerating it lands here until the next gen-all.sh -- and a stub that answers 0 is
+ * what the loader gives an import nothing provides, so the game behaves the same way either way. */
+static void zero_raw(CPU *c, void *user)
+{
+    tl_log_line("x64: %s was called and has no signature: answered 0", user ? (const char *)user : "?");
+    c->x[0] = 0;
+    memset(&c->v[0], 0, 16);
+}
+
 void *tl_x64_import(const char *name, void *host)
 {
     if (!host) return NULL;
@@ -348,12 +359,12 @@ void *tl_x64_import(const char *name, void *host)
     const char *sig = tl_x64_sig_of(name);
     if (!sig) {
         tl_log_line("x64: %s has no signature: the guest gets a stub that answers 0", name);
-        return (void *)(uintptr_t)tl_x64_export(name, NULL, NULL);
+        return (void *)(uintptr_t)tl_x64_export_raw(name, zero_raw, (void *)name);
     }
     if (sig[0] == '*') return host;                       /* data: the guest reads it where it is */
     if (sig[0] == '!') {
         tl_log_line("x64: %s needs a handler of its own (%s): the guest gets a stub that answers 0", name, sig);
-        return (void *)(uintptr_t)tl_x64_export(name, NULL, NULL);
+        return (void *)(uintptr_t)tl_x64_export_raw(name, zero_raw, (void *)name);
     }
     return (void *)(uintptr_t)tl_x64_export(name, host, sig);
 }

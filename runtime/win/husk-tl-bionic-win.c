@@ -325,6 +325,15 @@ static int b___android_log_write(int prio, const char *tag, const char *msg)
     tl_log_line("android[%s/%s]: %s", prio_name(prio), tag ? tag : "", msg ? msg : "");
     return 1;
 }
+/* __android_log_vprint(prio, tag, fmt, ap): the older spelling of __android_log_print, and what
+ * libPVZ2's own ALOGV calls. */
+static int b___android_log_vprint(int prio, const char *tag, const char *fmt, tl_va_list *ap)
+{
+    char buf[2048];
+    tl_va_list c = *ap;
+    tl_format(buf, sizeof(buf), fmt, &c);
+    return b___android_log_write(prio, tag, buf);
+}
 int tl_va_android_log_print_impl(tl_va_frame *f);
 int tl_va_android_log_print_impl(tl_va_frame *f)
 {
@@ -654,6 +663,7 @@ const tl_bionic_entry tl_tab_win_core[] = {
     TL_WRAP("dlopen", b_dlopen), TL_WRAP("dlsym", b_dlsym), TL_WRAP("dlclose", b_dlclose), TL_WRAP("dlerror", b_dlerror),
     TL_WRAP("dladdr", b_dladdr), TL_WRAP("dl_iterate_phdr", b_dl_iterate_phdr),
     TL_WRAP("__android_log_write", b___android_log_write), TL_WRAP("__android_log_print", tl_va_android_log_print),
+    TL_WRAP("__android_log_vprint", b___android_log_vprint),
     TL_WRAP("android_set_abort_message", b_android_set_abort_message),
     TL_WRAP("openlog", b_openlog), TL_WRAP("closelog", b_closelog), TL_WRAP("syslog", tl_va_syslog),
     TL_WRAP("abort", b_abort), TL_WRAP("exit", b_exit), TL_WRAP("_exit", b__exit), TL_WRAP("__stack_chk_fail", b___stack_chk_fail),

@@ -142,6 +142,7 @@ static struct {
     int w, h;
     float scale;
     jobj *activity, *gameapp, *view, *surface, *holder, *http, *cloud, *playc, *playa, *playl, *notif, *uiev;
+    jobj *loader;                 /* the app's ClassLoader, for the code that reaches a class through it */
     pthread_t gl;
     atomic_bool running, paused, ready;
     atomic_bool loop_running;     /* the draw loop is going */
@@ -2038,6 +2039,28 @@ static void J_nonfatal_error(tl_jcall *c)
     tl_log_line("pvz2: game nonfatal error: %s", S(c->args[0].l));
 }
 
+/* SexyAppFrameworkActivity.instance(): the one Activity the driver made.
+ *
+ * Thyme's build asks for it while it registers the ads bridge's natives, and then reaches the
+ * bridge's class the way an ads SDK does: instance() -> getClassLoader() -> loadClass(name).
+ * Answering the first with nothing leaves the other two called on null, and the game stops on
+ * its own "RegisterNatives failed". Reflourished's build asks for none of them. */
+static void J_instance(tl_jcall *c) { (void)c; c->ret = vl(P.activity); }
+static void J_class_loader(tl_jcall *c)
+{
+    if (!P.loader) P.loader = tl_jni_new_object(tl_jni_class("java/lang/ClassLoader"));
+    c->ret = vl(P.loader);
+}
+static void J_load_class(tl_jcall *c)
+{
+    const char *n = c->args ? tl_jni_string(c->args[0].l) : NULL;
+    char name[512];
+    if (!n) { c->ret = vl(NULL); return; }
+    snprintf(name, sizeof(name), "%s", n);
+    for (char *p = name; *p; p++) if (*p == '.') *p = '/';      /* loadClass takes dots, FindClass slashes */
+    c->ret = vl(tl_jni_class_object(name));
+}
+
 /* ------------------------------------------------------------------- tables */
 
 #define M(cls, name, fn) { cls, name, NULL, fn }
@@ -2047,6 +2070,9 @@ static const tl_jhle k_hle[] = {
      * found), the rest are the expansion-file questions answered as "present". */
     M(ACT, "FrameworkInfo_SysGetMainExpansionFilePath", J_obb_path),
     M(ACT2, "FrameworkInfo_SysGetMainExpansionFilePath", J_obb_path),
+    M(ACT, "instance", J_instance), M(ACT2, "instance", J_instance),
+    M(ACT, "getClassLoader", J_class_loader), M(ACT2, "getClassLoader", J_class_loader),
+    M("java/lang/ClassLoader", "loadClass", J_load_class),
     M(ACT, "expansionFileDelivered", J_true), M(ACT2, "expansionFileDelivered", J_true),
     M(ACT, "isGooglePlayExpansionEnabled", J_true), M(ACT2, "isGooglePlayExpansionEnabled", J_true),
     M(ACT, "needsToUpdateDB", J_false), M(ACT2, "needsToUpdateDB", J_false),

@@ -5,7 +5,17 @@
  "apk_size": 45379753,
  "obb_sha256": "05e3ad5dadc9bbc288e1c6e3e9c0eb6c9c3e6eba9cf5e06a14737f0e253b61cc",
  "obb_size": 912113664,
- "libs": ["libc++_shared", "libNimble", "libPVZ2"],
+ "inputs": {
+  "release": "build-inputs",
+  "apk_asset": "PvZ2-Thyme-1.0.thy.apk",
+  "obb_asset": "main.713.com.ea.game.pvz2_thy.obb",
+  "note": "a draft release in this repository; a run reads it with its own token"
+ },
+ "libs": [
+  "libc++_shared",
+  "libNimble",
+  "libPVZ2"
+ ],
  "libs_sha256": {
   "libPVZ2.so": "4d486ad4dbc0da6af07bbac87b19d7eb0bc00b2ef8ce3ff2ea22ff1fb240767e",
   "libNimble.so": "43586263eaba06b7a4cfb5528bffaefdff2ee8dc21589958d16476a7b92d3ac7",

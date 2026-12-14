@@ -1,10 +1,10 @@
 <h1 align="center">Thyme-Darwin</h1>
 
+<p align="center"><a href="README.md">English</a></p>
+
 <p align="center">
   <img src="title2.png" alt="PvZ2: Thyme on iPhone, iPad, Mac and Windows" width="100%">
 </p>
-
-<p align="center"><a href="README.md">English</a></p>
 
 <p align="center"><b>《植物大战僵尸2》Thyme 模组，运行在 iPhone、iPad、Mac 与 Windows 上。</b><br>无需越狱、无需 JIT、无需模拟器。</p>
 

@@ -13,6 +13,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #include "husk-tl-bionic.h"
 #include "husk-tl-ld.h"
@@ -154,6 +157,288 @@ static EGLDisplay w_eglGetDisplay(void *native)
     return d;
 }
 
+
+/* ------------------------------------------------------- the quality present
+ *
+ * Windows. ANGLE's fixed-size window surface keeps a backbuffer larger than
+ * the child window and DXGI stretches it in. That stretch is point-sampled in
+ * practice: the picture comes out jagged and the letterforms come out warped
+ * at every scale (the 1.25x of a 1080p window at 125% supersampling is the
+ * worst of it). The iPad is smooth because nothing is stretched there.
+ *
+ * So the game draws into a pbuffer and this layer puts the frame into the
+ * window itself: the picture is copied into a texture, and one quad samples
+ * each destination pixel's full footprint out of the source with sixteen
+ * bilinear taps -- a box average, whatever the scale. The letterforms keep
+ * their shape and the edges keep their antialiasing, the way they do when
+ * nothing is stretched at all.
+ *
+ * The guest's EGLSurface for the game's picture is a wpresent from the table
+ * below (its address); the pbuffer it really draws into is swapped underneath
+ * it when the render size changes, so the handle the guest holds never
+ * changes. Everything else EGL passes through untouched.
+ */
+typedef struct wpresent {
+    int used;
+    EGLDisplay dpy;
+    void *layer;            /* the child HWND the picture is presented in */
+    EGLConfig cfg;
+    EGLSurface pbuffer;     /* what the game draws into (the render size) */
+    EGLSurface win_surf;    /* what is presented (the window's own size) */
+    int rw, rh;             /* the render size */
+    int interval;           /* the swap interval the game asked for */
+} wpresent;
+#ifdef _WIN32
+#define WP_MAX 8
+static wpresent g_wp[WP_MAX];
+static pthread_mutex_t g_wp_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static wpresent *wp_entry_of(EGLSurface s)
+{
+    if (!s) return NULL;
+    pthread_mutex_lock(&g_wp_lock);
+    wpresent *e = NULL;
+    for (int i = 0; i < WP_MAX; i++)
+        if (g_wp[i].used && (EGLSurface)&g_wp[i] == s) { e = &g_wp[i]; break; }
+    pthread_mutex_unlock(&g_wp_lock);
+    return e;
+}
+static wpresent *wp_entry_new(void)
+{
+    pthread_mutex_lock(&g_wp_lock);
+    wpresent *e = NULL;
+    for (int i = 0; i < WP_MAX; i++) if (!g_wp[i].used) { g_wp[i].used = 1; e = &g_wp[i]; break; }
+    pthread_mutex_unlock(&g_wp_lock);
+    return e;
+}
+#endif
+
+/* The game's picture: the pbuffer behind an entry, or the surface itself. */
+static EGLSurface wp_real(EGLSurface s)
+{
+#ifdef _WIN32
+    wpresent *e = wp_entry_of(s);
+    if (e) return e->pbuffer;
+#endif
+    return s;
+}
+/* The reverse: a surface this layer made for an entry comes back as the entry. */
+static EGLSurface wp_alias(EGLSurface real)
+{
+#ifdef _WIN32
+    if (real) {
+        pthread_mutex_lock(&g_wp_lock);
+        for (int i = 0; i < WP_MAX; i++)
+            if (g_wp[i].used && g_wp[i].pbuffer == real) { pthread_mutex_unlock(&g_wp_lock); return (EGLSurface)&g_wp[i]; }
+        pthread_mutex_unlock(&g_wp_lock);
+    }
+#endif
+    return real;
+}
+
+/* ---- the downsample (Windows): one filtered quad from pbuffer to window ---- */
+#ifdef _WIN32
+/* GLES entry points this layer needs for the quad. Loaded at the first
+ * present, on the game's own context -- the picture is that context's. */
+static struct {
+    unsigned (*CreateShader)(unsigned);
+    void (*ShaderSource)(unsigned, int, const char *const *, const int *);
+    void (*CompileShader)(unsigned);
+    void (*GetShaderiv)(unsigned, unsigned, int *);
+    unsigned (*CreateProgram)(void);
+    void (*AttachShader)(unsigned, unsigned);
+    void (*LinkProgram)(unsigned);
+    void (*GetProgramiv)(unsigned, unsigned, int *);
+    void (*UseProgram)(unsigned);
+    int (*GetUniformLocation)(unsigned, const char *);
+    void (*Uniform1i)(int, int);
+    void (*Uniform2f)(int, float, float);
+    void (*GenTextures)(int, unsigned *);
+    void (*DeleteTextures)(int, const unsigned *);
+    void (*BindTexture)(unsigned, unsigned);
+    void (*TexParameteri)(unsigned, unsigned, int);
+    void (*TexImage2D)(unsigned, int, int, int, int, int, unsigned, unsigned, const void *);
+    void (*CopyTexSubImage2D)(unsigned, int, int, int, int, int, int, int);
+    void (*ActiveTexture)(unsigned);
+    void (*Enable)(unsigned);
+    void (*Disable)(unsigned);
+    void (*Viewport)(int, int, int, int);
+    void (*ColorMask)(unsigned char, unsigned char, unsigned char, unsigned char);
+    void (*GetIntegerv)(unsigned, int *);
+    void (*GetBooleanv)(unsigned, unsigned char *);
+    void (*VertexAttribPointer)(unsigned, int, unsigned, unsigned char, int, const void *);
+    void (*EnableVertexAttribArray)(unsigned);
+    void (*DisableVertexAttribArray)(unsigned);
+    void (*GetVertexAttribiv)(unsigned, unsigned, int *);
+    void (*GetVertexAttribPointerv)(unsigned, unsigned, void **);
+    void (*DrawArrays)(unsigned, int, int);
+    void (*BindBuffer)(unsigned, unsigned);
+} gq;
+static int gq_ready, gq_failed;
+static unsigned gq_prog, gq_tex;
+
+static void *qload(const char *name) { return a_eglGetProcAddress(name); }
+
+static int q_init(void)
+{
+    if (gq_ready) return 1;
+    if (gq_failed) return 0;
+#define QL(f) if (!(gq.f = (void *)qload("gl" #f))) { tl_log_line("egl: present quad needs gl%s", #f); gq_failed = 1; return 0; }
+    QL(CreateShader) QL(ShaderSource) QL(CompileShader) QL(GetShaderiv)
+    QL(CreateProgram) QL(AttachShader) QL(LinkProgram) QL(GetProgramiv)
+    QL(UseProgram) QL(GetUniformLocation) QL(Uniform1i) QL(Uniform2f)
+    QL(GenTextures) QL(DeleteTextures) QL(BindTexture) QL(TexParameteri)
+    QL(TexImage2D) QL(CopyTexSubImage2D) QL(ActiveTexture) QL(Enable) QL(Disable)
+    QL(Viewport) QL(ColorMask) QL(GetIntegerv) QL(GetBooleanv)
+    QL(VertexAttribPointer) QL(EnableVertexAttribArray) QL(DisableVertexAttribArray)
+    QL(GetVertexAttribiv) QL(GetVertexAttribPointerv) QL(DrawArrays) QL(BindBuffer)
+#undef QL
+    static const char *vs =
+        "attribute vec2 a_pos;\n"
+        "varying vec2 v_uv;\n"
+        "void main(){ v_uv = a_pos * 0.5 + 0.5; gl_Position = vec4(a_pos, 0.0, 1.0); }\n";
+    /* Sixteen bilinear taps at the centres of the sixteen sub-boxes of the
+     * destination pixel's footprint in the source: a box average at any scale.
+     * At 1:1 the footprint is one texel and the single tap at its centre is
+     * the pixel exactly -- no resampling at all. */
+    static const char *fs =
+        "precision highp float;\n"
+        "varying vec2 v_uv;\n"
+        "uniform sampler2D u_tex;\n"
+        "uniform vec2 u_src;\n"
+        "uniform vec2 u_box;\n"
+        "void main(){\n"
+        "  if (u_box.x <= 1.02 && u_box.y <= 1.02) { gl_FragColor = texture2D(u_tex, v_uv); return; }\n"
+        "  vec2 p = v_uv * u_src;\n"
+        "  vec2 start = p - 0.5 * u_box;\n"
+        "  vec4 c = vec4(0.0);\n"
+        "  for (int y = 0; y < 4; y++)\n"
+        "    for (int x = 0; x < 4; x++) {\n"
+        "      vec2 sub = (vec2(float(x), float(y)) + 0.5) * 0.25 * u_box;\n"
+        "      c += texture2D(u_tex, (start + sub) / u_src);\n"
+        "    }\n"
+        "  gl_FragColor = c * 0.0625;\n"
+        "}\n";
+    unsigned shv = gq.CreateShader(0x8B31 /* GL_VERTEX_SHADER */);
+    unsigned shf = gq.CreateShader(0x8B30 /* GL_FRAGMENT_SHADER */);
+    gq.ShaderSource(shv, 1, &vs, NULL); gq.CompileShader(shv);
+    gq.ShaderSource(shf, 1, &fs, NULL); gq.CompileShader(shf);
+    int ok = 0;
+    gq.GetShaderiv(shf, 0x8B81 /* GL_COMPILE_STATUS */, &ok);
+    if (!ok) { tl_log_line("egl: present quad: the fragment shader did not compile"); gq_failed = 1; return 0; }
+    gq_prog = gq.CreateProgram();
+    gq.AttachShader(gq_prog, shv); gq.AttachShader(gq_prog, shf); gq.LinkProgram(gq_prog);
+    gq.GetProgramiv(gq_prog, 0x8B82 /* GL_LINK_STATUS */, &ok);
+    if (!ok) { tl_log_line("egl: present quad: the program did not link"); gq_failed = 1; return 0; }
+    gq.GenTextures(1, &gq_tex);
+    gq.BindTexture(0x0DE1 /* GL_TEXTURE_2D */, gq_tex);
+    gq.TexParameteri(0x0DE1, 0x2801 /* MIN_FILTER */, 0x2601 /* LINEAR */);
+    gq.TexParameteri(0x0DE1, 0x2800 /* MAG_FILTER */, 0x2601);
+    gq.TexParameteri(0x0DE1, 0x2802 /* WRAP_S */, 0x812F /* CLAMP_TO_EDGE */);
+    gq.TexParameteri(0x0DE1, 0x2803 /* WRAP_T */, 0x812F);
+    gq_ready = 1;
+    tl_log_line("egl: the picture is box-filtered into the window (16 taps), not stretched");
+    return 1;
+}
+
+/* The frame into the window: copy the pbuffer into a texture, draw the quad. */
+static void q_present(wpresent *e, int dst_w, int dst_h)
+{
+    /* State the quad needs saved and put back: the game's own drawing state
+     * is the game's, and a frame must not change it. */
+    int prev_prog = 0, prev_active = 0, prev_tex = 0, prev_buf = 0, prev_vp[4] = { 0, 0, 0, 0 };
+    int prev_en[4] = { 0, 0, 0, 0 }; /* depth, cull, blend, scissor */
+    unsigned char prev_mask[4] = { 1, 1, 1, 1 };
+    int ae[2] = { 0, 0 }, as[2] = { 0, 0 }, ab[2] = { 0, 0 }, an[2] = { 0, 0 };
+    int at[2] = { 0, 0 }, az[2] = { 0, 0 }, astr[2] = { 0, 0 };
+    void *ap[2] = { NULL, NULL };
+    gq.GetIntegerv(0x8B8D /* GL_CURRENT_PROGRAM */, &prev_prog);
+    gq.GetIntegerv(0x84E0 /* GL_ACTIVE_TEXTURE */, &prev_active);
+    gq.ActiveTexture(0x84C0 /* GL_TEXTURE0 */);
+    gq.GetIntegerv(0x8069 /* GL_TEXTURE_BINDING_2D */, &prev_tex);
+    gq.GetIntegerv(0x8892 /* GL_ARRAY_BUFFER_BINDING */, &prev_buf);
+    gq.GetIntegerv(0x0BA2 /* GL_VIEWPORT */, prev_vp);
+    gq.GetIntegerv(0x0B71 /* GL_DEPTH_TEST */, &prev_en[0]);
+    gq.GetIntegerv(0x0B44 /* GL_CULL_FACE */, &prev_en[1]);
+    gq.GetIntegerv(0x0BE2 /* GL_BLEND */, &prev_en[2]);
+    gq.GetIntegerv(0x0C11 /* GL_SCISSOR_TEST */, &prev_en[3]);
+    gq.GetBooleanv(0x0C23 /* GL_COLOR_WRITEMASK */, prev_mask);
+    for (int i = 0; i < 2; i++) {
+        gq.GetVertexAttribiv((unsigned)i, 0x8622 /* ENABLED */, &ae[i]);
+        gq.GetVertexAttribiv((unsigned)i, 0x8623 /* SIZE */, &as[i]);
+        gq.GetVertexAttribiv((unsigned)i, 0x8624 /* STRIDE */, &astr[i]);
+        gq.GetVertexAttribiv((unsigned)i, 0x8625 /* TYPE */, &at[i]);
+        gq.GetVertexAttribiv((unsigned)i, 0x8626 /* NORMALIZED */, &an[i]);
+        gq.GetVertexAttribiv((unsigned)i, 0x889F /* BUFFER_BINDING */, &ab[i]);
+        gq.GetVertexAttribPointerv((unsigned)i, 0x8645 /* VERTEX_ATTRIB_ARRAY_POINTER */, &ap[i]);
+    }
+    gq.Disable(0x0B71); gq.Disable(0x0B44); gq.Disable(0x0BE2); gq.Disable(0x0C11);
+    gq.ColorMask(1, 1, 1, 1);
+    gq.BindBuffer(0x8892, 0);
+
+    gq.ActiveTexture(0x84C0);
+    gq.BindTexture(0x0DE1, gq_tex);
+    gq.CopyTexSubImage2D(0x0DE1, 0, 0, 0, 0, 0, e->rw, e->rh);
+    gq.UseProgram(gq_prog);
+    gq.Uniform1i(gq.GetUniformLocation(gq_prog, "u_tex"), 0);
+    gq.Uniform2f(gq.GetUniformLocation(gq_prog, "u_src"), (float)e->rw, (float)e->rh);
+    gq.Uniform2f(gq.GetUniformLocation(gq_prog, "u_box"),
+                 (float)e->rw / (float)dst_w, (float)e->rh / (float)dst_h);
+    gq.Viewport(0, 0, dst_w, dst_h);
+    static const float pos[8] = { -1.f, -1.f, 1.f, -1.f, -1.f, 1.f, 1.f, 1.f };
+    gq.VertexAttribPointer(0, 2, 0x1406 /* GL_FLOAT */, 0, 0, pos);
+    gq.EnableVertexAttribArray(0);
+    gq.VertexAttribPointer(1, 2, 0x1406, 0, 0, pos);   /* v_uv = pos * .5 + .5 */
+    gq.EnableVertexAttribArray(1);
+    gq.DrawArrays(0x0005 /* GL_TRIANGLE_STRIP */, 0, 4);
+
+    gq.BindTexture(0x0DE1, (unsigned)prev_tex);
+    gq.ActiveTexture((unsigned)prev_active);
+    gq.UseProgram((unsigned)prev_prog);
+    gq.BindBuffer(0x8892, (unsigned)prev_buf);
+    gq.Viewport(prev_vp[0], prev_vp[1], prev_vp[2], prev_vp[3]);
+    if (prev_en[0]) gq.Enable(0x0B71); if (prev_en[1]) gq.Enable(0x0B44);
+    if (prev_en[2]) gq.Enable(0x0BE2); if (prev_en[3]) gq.Enable(0x0C11);
+    gq.ColorMask(prev_mask[0], prev_mask[1], prev_mask[2], prev_mask[3]);
+    for (int i = 0; i < 2; i++) {
+        gq.VertexAttribPointer((unsigned)i, as[i], (unsigned)at[i], (unsigned char)an[i], astr[i], ap[i]);
+        gq.BindBuffer(0x8892, (unsigned)ab[i]);
+        if (ae[i]) gq.EnableVertexAttribArray((unsigned)i); else gq.DisableVertexAttribArray((unsigned)i);
+    }
+}
+
+/* One frame of the game's picture, presented in the window. */
+static void wp_present(wpresent *e)
+{
+    if (!e->pbuffer) return;
+    EGLContext ctx = a_eglGetCurrentContext();
+    if (!ctx) { tl_log_line("egl: the present quad has no context"); return; }
+    if (!e->win_surf) {
+        e->win_surf = a_eglCreateWindowSurface(e->dpy, e->cfg, e->layer, NULL);
+        if (!e->win_surf) { tl_log_line("egl: the present surface could not be made (%#x)", a_eglGetError()); return; }
+    }
+    /* The window's size is what the picture is box-filtered into: the swap
+     * chain ANGLE keeps for the window surface follows the window itself. */
+    RECT rc;
+    int dst_w = e->rw, dst_h = e->rh;
+    if (e->layer && GetClientRect((HWND)e->layer, &rc) && rc.right - rc.left > 0 && rc.bottom - rc.top > 0) {
+        dst_w = rc.right - rc.left;
+        dst_h = rc.bottom - rc.top;
+    }
+    if (!a_eglMakeCurrent(e->dpy, e->win_surf, e->pbuffer, ctx)) {
+        tl_log_line("egl: the present could not take the window (%#x)", a_eglGetError());
+        return;
+    }
+    if (q_init()) {
+        q_present(e, dst_w, dst_h);
+        if (e->interval >= 0) { a_eglSwapInterval(e->dpy, e->interval); e->interval = -1; }
+        a_eglSwapBuffers(e->dpy, e->win_surf);
+    }
+    /* The game gets its picture back as it was. */
+    a_eglMakeCurrent(e->dpy, e->pbuffer, e->pbuffer, ctx);
+}
+#endif /* _WIN32 */
+
 #define PASS_BOOL(name, params, args) static EGLBoolean w_##name params { return a_##name args; }
 PASS_BOOL(eglInitialize, (EGLDisplay d, EGLint *a, EGLint *b), (d, a, b))
 /* eglTerminate of the display everything here shares (the app's GL, Husk's own render thread): Android's counts initializations and
@@ -224,11 +509,50 @@ static EGLBoolean w_eglGetConfigAttrib(EGLDisplay d, EGLConfig c, EGLint at, EGL
     return ok;
 }
 PASS_BOOL(eglDestroyContext, (EGLDisplay d, EGLContext c), (d, c))
-PASS_BOOL(eglQuerySurface, (EGLDisplay d, EGLSurface s, EGLint at, EGLint *v), (d, s, at, v))
-PASS_BOOL(eglSurfaceAttrib, (EGLDisplay d, EGLSurface s, EGLint at, EGLint v), (d, s, at, v))
+/* The present entries answer the size the game draws at, and take their new
+ * size the way ANGLE's fixed-size surface did: the pbuffer underneath is
+ * swapped for one of the new size between frames. */
+static EGLBoolean w_eglQuerySurface(EGLDisplay d, EGLSurface s, EGLint at, EGLint *v)
+{
+#ifdef _WIN32
+    wpresent *e = wp_entry_of(s);
+    if (e) {
+        if (at == 0x3057 /* EGL_WIDTH */) { if (v) *v = e->rw; return EGL_TRUE; }
+        if (at == 0x3056 /* EGL_HEIGHT */) { if (v) *v = e->rh; return EGL_TRUE; }
+        return a_eglQuerySurface(d, e->pbuffer, at, v);
+    }
+#endif
+    return a_eglQuerySurface(d, s, at, v);
+}
+static EGLBoolean w_eglSurfaceAttrib(EGLDisplay d, EGLSurface s, EGLint at, EGLint v)
+{
+#ifdef _WIN32
+    wpresent *e = wp_entry_of(s);
+    if (e && (at == 0x3057 || at == 0x3056)) {
+        int w = at == 0x3057 ? v : e->rw, h = at == 0x3056 ? v : e->rh;
+        if (w > 0 && h > 0 && (w != e->rw || h != e->rh)) {
+            EGLint pb[] = { 0x3057, w, 0x3056, h, EGL_NONE };
+            EGLSurface nu = a_eglCreatePbufferSurface(d, e->cfg, pb);
+            if (nu) {
+                EGLContext c = a_eglGetCurrentContext();
+                a_eglMakeCurrent(d, nu, nu, c);
+                if (e->pbuffer) a_eglDestroySurface(d, e->pbuffer);
+                e->pbuffer = nu;
+                e->rw = w;
+                e->rh = h;
+                tl_log_line("egl: the game's picture is %dx%d (it was, the window is presented from it)", w, h);
+            } else {
+                tl_log_line("egl: the picture could not be remade at %dx%d (%#x)", w, h, a_eglGetError());
+            }
+        }
+        return EGL_TRUE;
+    }
+#endif
+    return a_eglSurfaceAttrib(d, s, at, v);
+}
 static EGLBoolean w_eglMakeCurrent(EGLDisplay d, EGLSurface dr, EGLSurface rd, EGLContext c)
 {
-    EGLBoolean ok = E.ready ? a_eglMakeCurrent(d, dr, rd, c) : EGL_FALSE;
+    EGLBoolean ok = E.ready ? a_eglMakeCurrent(d, wp_real(dr), wp_real(rd), c) : EGL_FALSE;
     static int trace = -1;
     if (trace < 0) trace = getenv("TL_EGL_TRACE") ? 1 : 0;
     if (trace || !ok) {
@@ -240,7 +564,15 @@ static EGLBoolean w_eglMakeCurrent(EGLDisplay d, EGLSurface dr, EGLSurface rd, E
     }
     return ok;
 }
-PASS_BOOL(eglSwapInterval, (EGLDisplay d, EGLint i), (d, i))
+static EGLBoolean w_eglSwapInterval(EGLDisplay d, EGLint i)
+{
+#ifdef _WIN32
+    EGLSurface dr = a_eglGetCurrentSurface(0x3059 /* EGL_DRAW */);
+    wpresent *e = wp_entry_of(wp_alias(dr));
+    if (e) { e->interval = i; return EGL_TRUE; }
+#endif
+    return a_eglSwapInterval(d, i);
+}
 PASS_BOOL(eglBindAPI, (EGLenum api), (api))
 PASS_BOOL(eglWaitGL, (void), ())
 PASS_BOOL(eglWaitNative, (EGLint e), (e))
@@ -272,7 +604,7 @@ static EGLContext w_eglCreateContext(EGLDisplay d, EGLConfig c, EGLContext share
     return ctx;
 }
 static EGLContext w_eglGetCurrentContext(void) { return a_eglGetCurrentContext(); }
-static EGLSurface w_eglGetCurrentSurface(EGLint w) { return a_eglGetCurrentSurface(w); }
+static EGLSurface w_eglGetCurrentSurface(EGLint w) { return wp_alias(a_eglGetCurrentSurface(w)); }
 static EGLDisplay w_eglGetCurrentDisplay(void) { return a_eglGetCurrentDisplay(); }
 static EGLenum w_eglQueryAPI(void) { return a_eglQueryAPI(); }
 static EGLint w_eglGetError(void) { return E.ready ? a_eglGetError() : 0x3001; }
@@ -370,12 +702,26 @@ static EGLSurface w_eglCreateWindowSurface(EGLDisplay d, EGLConfig cfg, void *wi
     }
     void *layer = tl_nwindow_native(win);
 #ifdef _WIN32
-    /* ANGLE's fixed-size window surface keeps the guest's backbuffer at the
-     * size the host asks for, and DXGI stretches it into the child window.
-     * The Windows host uses that for its launch boost: the game starts at 804
-     * lines so that it picks its HD art, while a small window stays small.
-     * Without the extension the surface follows the window, as before. */
+    /* The quality present: a pbuffer for the game, box-filtered into the
+     * window at each swap (the note above wp_present). The fixed-size ANGLE
+     * surface below is the fallback when a pbuffer cannot be made. */
     int fw = tl_nwindow_width(win), fh = tl_nwindow_height(win);
+    if (fw > 0 && fh > 0 && layer) {
+        wpresent *e = wp_entry_new();
+        if (e) {
+            EGLint pb[] = { 0x3057, fw, 0x3056, fh, EGL_NONE };
+            EGLSurface s = a_eglCreatePbufferSurface(d, cfg_real(cfg), pb);
+            if (s) {
+                e->dpy = d; e->layer = layer; e->cfg = cfg_real(cfg);
+                e->pbuffer = s; e->win_surf = NULL; e->rw = fw; e->rh = fh; e->interval = 1;
+                tl_log_line("egl: the game draws %dx%d, box-filtered into the window (not stretched)", fw, fh);
+                return (EGLSurface)e;
+            }
+            e->used = 0;
+            tl_log_line("egl: the picture could not be made off-screen (%#x); the window stretches it as before", a_eglGetError());
+        }
+    }
+    {
     const char *ext = a_eglQueryString ? a_eglQueryString(d, 0x3055) : NULL;
     if (fw > 0 && fh > 0 && ext && strstr(ext, "EGL_ANGLE_window_fixed_size")) {
         EGLint fixed[24];
@@ -402,6 +748,7 @@ static EGLSurface w_eglCreateWindowSurface(EGLDisplay d, EGLConfig cfg, void *wi
         tl_log_line("egl: fixed window surface failed (%#x); the surface follows the window",
                     a_eglGetError());
     }
+    }
 #endif
     EGLSurface s = a_eglCreateWindowSurface(d, cfg, layer, at);
     tl_log_line("egl: window surface %p on layer %p (%dx%d), eglGetError %#x", s, layer, tl_nwindow_width(win), tl_nwindow_height(win), a_eglGetError());
@@ -409,6 +756,18 @@ static EGLSurface w_eglCreateWindowSurface(EGLDisplay d, EGLConfig cfg, void *wi
 }
 static EGLBoolean w_eglDestroySurface(EGLDisplay d, EGLSurface s)
 {
+#ifdef _WIN32
+    wpresent *e = wp_entry_of(s);
+    if (e) {
+        if (e->pbuffer) a_eglDestroySurface(d, e->pbuffer);
+        if (e->win_surf) a_eglDestroySurface(d, e->win_surf);
+        pthread_mutex_lock(&g_wp_lock);
+        e->used = 0;
+        e->pbuffer = e->win_surf = NULL;
+        pthread_mutex_unlock(&g_wp_lock);
+        return EGL_TRUE;
+    }
+#endif
     pthread_mutex_lock(&g_tex_lock);
     for (int i = 0; i < MAX_TEX_SURFACES; i++) if (g_tex_surf[i].s == s) g_tex_surf[i].s = NULL;
     bool comp = false;
@@ -588,6 +947,12 @@ static void find_sun(EGLDisplay d, EGLSurface s)
 
 static EGLBoolean w_eglSwapBuffers(EGLDisplay d, EGLSurface s)
 {
+#ifdef _WIN32
+    wpresent *wp = wp_entry_of(s);
+    if (wp) s = wp->pbuffer;   /* the frame capture and the sun search read the game's own picture */
+#else
+    void *wp = NULL;
+#endif
     void *texwin = tex_window_of(s);
     if (texwin) { tex_swap(d, s, texwin); return EGL_TRUE; }
     unsigned long n = atomic_fetch_add(&E.presented, 1) + 1;
@@ -624,6 +989,9 @@ static EGLBoolean w_eglSwapBuffers(EGLDisplay d, EGLSurface s)
     }
     if (E.frame_dir[0] && (n % (unsigned long)E.frame_every == 0 || n <= 3)) save_frame(d, s, n);
     if (g_sun_wanted) find_sun(d, s);
+#ifdef _WIN32
+    if (wp) { if (!E.frame_dir[0]) wp_present(wp); return EGL_TRUE; }
+#endif
     return E.frame_dir[0] ? EGL_TRUE : tl_egl_swap_buffers_pooled(a_eglSwapBuffers, d, s);
 }
 

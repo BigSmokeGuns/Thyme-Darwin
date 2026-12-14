@@ -199,6 +199,11 @@ if [ -n "${GAME_APK:-}" ]; then
         cp "$GAME_OBB" "$APP/Game/obb/${OBB_NAME:-main.713.com.ea.game.pvz2_thy.obb}"
         echo "==> bundled the game: $(du -h "$GAME_APK" | cut -f1) apk, $(du -h "$GAME_OBB" | cut -f1) obb"
     fi
+else
+    # The empty-app build: no APK and no OBB in the bundle. The player imports their own
+    # game files from the Files app or the in-app picker; the host downloads the OBB from
+    # OBB_URLS below when the player has not put one in Documents/obb themselves.
+    echo "==> no game bundled: the player imports their own APK and OBB"
 fi
 # Where the host downloads the expansion file from when it is not there (a slim app, or a
 # player who deleted it): the links in order, and the size and sha256 it must have.

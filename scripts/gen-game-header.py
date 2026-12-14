@@ -47,6 +47,11 @@ TEMPLATE = """\
 #define PVZ2_OBB_SIZE {size}LL
 #define PVZ2_OBB_SHA256 "{sha}"
 
+/* The APK the player imports: its size and sha256, checked before it runs, so a
+ * wrong or truncated APK is refused instead of starting and failing later. */
+#define PVZ2_APK_SIZE {apk_size}LL
+#define PVZ2_APK_SHA256 "{apk_sha}"
+
 /* Thyme keeps everything inside the OBB: no CDN archive, nothing to fetch. */
 #define PVZ2_HAS_CDN {cdn}
 
@@ -75,6 +80,7 @@ def render():
                                  app=app, code=code, obb=obb,
                                  version_name=g.get("version_name") or version,
                                  size=g["obb_size"], sha=g["obb_sha256"],
+                                 apk_size=g["apk_size"], apk_sha=g["apk_sha256"],
                                  cdn=1 if g.get("cdn_url") else 0)
 
 

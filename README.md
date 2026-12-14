@@ -76,8 +76,23 @@ rather paste links (a direct URL, Google Drive or MEGA), pick `links` as the run
 On a Mac you already own, the same thing without the workflow:
 
 ```sh
-./build.sh --ios --apk <the APK> --obb <the OBB> --out out
+./build.sh --ios --slim --apk <the APK> --obb <the OBB> --out out
 ```
+
+`--slim` makes an .ipa with no game in it: about 60 MB. Install it, then bring your own APK and OBB,
+exactly as the Windows zip asks.
+
+## Installing on iOS
+
+The .ipa ships no game. After you install it (with Sideloadly, AltStore or Xcode, signing it for
+your device), the app walks you through importing your own copy of the mod on first launch:
+
+1. Open the app. It asks for the APK, then the OBB, using the system's file picker.
+2. Each file is checked against the SHA-256 the build was made for; a wrong file is refused.
+3. The game starts once both are in place.
+
+You can also drop the files in yourself through the Files app or Finder (`UIFileSharingEnabled` is on):
+`Documents/pvz2.apk` and `Documents/obb/main.713.com.ea.game.pvz2_thy.obb`.
 
 ## How it works, in one paragraph
 
@@ -91,6 +106,7 @@ OpenSL ES for sound. The host app is thin.
 ## Limits
 
 - iOS 15.5 or later, and the IPA has to be signed for your device with whatever you normally use.
+- The .ipa ships no game: you bring your own APK and OBB (see "Installing on iOS").
 - This save may not be fully compatible with the Android version. Starting a new game is recommended.
 - The Windows program is ARM64 today. The x64 build translates the game's code on its first start,
   which takes a while.

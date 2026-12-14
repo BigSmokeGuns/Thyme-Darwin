@@ -44,6 +44,7 @@
 #include "husk-tl-pvz2.h"
 #include "husk-tl-cdn.h"
 #include "husk-tl-viewport.h"
+#include "pvz2-game.h"
 #include "pvz2-keys.h"
 #include "pvz2-open-url.h"
 #include "pvz2-notifications.h"
@@ -1442,6 +1443,177 @@ static void show_message(UIViewController *vc, NSString *title, NSString *body)
     [vc presentViewController:a animated:YES completion:nil];
 }
 
+#pragma mark - the first launch: importing the game files
+
+/* The empty app ships no game: the player brings their own APK and OBB, the way the
+ * Windows program asks for them. This walks them through it with the system's document
+ * picker, one file at a time, checks each against the hash the build was made for, and
+ * only then hands control to the game. A file that is already in Documents is left
+ * alone (the user's copy wins, as in stage_bundled_game), so this is a first-launch
+ * helper, not a cop that re-checks every start. */
+static NSString *sha256_of_file(NSString *path, long long *out_size)
+{
+    int fd = open(path.UTF8String, O_RDONLY);
+    if (fd < 0) return nil;
+    CC_SHA256_CTX ctx; CC_SHA256_Init(&ctx);
+    size_t cap = 8u << 20;
+    uint8_t *buf = malloc(cap);
+    ssize_t n; long long size = 0;
+    while (buf && (n = read(fd, buf, cap)) > 0) { CC_SHA256_Update(&ctx, buf, (CC_LONG)n); size += n; }
+    free(buf);
+    close(fd);
+    unsigned char md[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256_Final(md, &ctx);
+    NSMutableString *hex = [NSMutableString string];
+    for (int i = 0; i < CC_SHA256_DIGEST_LENGTH; i++) [hex appendFormat:@"%02x", md[i]];
+    if (out_size) *out_size = size;
+    return hex;
+}
+
+@interface PVZ2GameImporter : NSObject <UIDocumentPickerDelegate>
+- (instancetype)initWithDocs:(NSString *)docs controller:(UIViewController *)vc
+                     started:(void (^)(void))started;
+@end
+
+@implementation PVZ2GameImporter {
+    NSString *_docs, *_obbDir;
+    UIViewController *_vc;
+    void (^_started)(void);
+    NSURL *_chosenApk, *_chosenObb;
+}
+
+- (instancetype)initWithDocs:(NSString *)docs controller:(UIViewController *)vc
+                     started:(void (^)(void))started
+{
+    if (!(self = [super init])) return nil;
+    _docs = docs;
+    _obbDir = [docs stringByAppendingPathComponent:@"obb"];
+    _vc = vc;
+    _started = [started copy];
+    return self;
+}
+
+/* A title and body, then this file's picker. */
+- (void)ask:(NSString *)title body:(NSString *)body apk:(BOOL)apk
+{
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:body
+                                                        preferredStyle:UIAlertControllerStyleAlert];
+    __weak typeof(self) weakSelf = self;
+    [a addAction:[UIAlertAction actionWithTitle:@"Choose file" style:UIAlertActionStyleDefault
+        handler:^(UIAlertAction *action) { (void)action; [weakSelf pick:apk]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [_vc presentViewController:a animated:YES completion:nil];
+}
+
+- (void)pick:(BOOL)apk
+{
+    UIDocumentPickerViewController *picker =
+        [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeItem] asCopy:YES];
+    picker.allowsMultipleSelection = NO;
+    picker.delegate = self;
+    if (apk)
+        tl_log_line("ios: asking for the APK");
+    else
+        tl_log_line("ios: asking for the OBB");
+    [_vc presentViewController:picker animated:YES completion:nil];
+}
+
+/* The APK: any .apk. The OBB: the expansion file this build names. The picker returns
+ * the file the user chose; the copy and the check happen before the next question. */
+- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls
+{
+    (void)controller;
+    NSURL *url = urls.firstObject;
+    if (!url) { [self documentPickerWasCancelled:controller]; return; }
+    if (!_chosenApk) {
+        NSString *apk = [_docs stringByAppendingPathComponent:@"pvz2.apk"];
+        [self copyUrl:url to:apk then:^{
+            long long size = 0;
+            NSString *got = sha256_of_file(apk, &size);
+            NSString *want = @PVZ2_APK_SHA256;
+            if (!got || size != PVZ2_APK_SIZE || ![got isEqualToString:want]) {
+                tl_log_line("ios: the APK is wrong (%lld bytes, sha256 %s); it is deleted", size, got.UTF8String ?: "?");
+                [NSFileManager.defaultManager removeItemAtPath:apk error:nil];
+                show_message(_vc, @"That is not the right APK",
+                             @"PvZ2 Thyme needs the Thyme 1.0.thy APK. Choose the APK from the mod's official downloads.");
+                [self ask:@"The APK" body:@"Choose your PvZ2 Thyme .apk." apk:YES];
+                return;
+            }
+            _chosenApk = [NSURL fileURLWithPath:apk];
+            tl_log_line("ios: the APK is imported and checked (%lld bytes)", size);
+            [self askObb];
+        }];
+        return;
+    }
+    if (!_chosenObb) {
+        NSString *obb = [_obbDir stringByAppendingPathComponent:@PVZ2_OBB_NAME];
+        [self copyUrl:url to:obb then:^{
+            long long size = 0;
+            NSString *got = sha256_of_file(obb, &size);
+            NSString *want = @PVZ2_OBB_SHA256;
+            if (!got || size != PVZ2_OBB_SIZE || ![got isEqualToString:want]) {
+                tl_log_line("ios: the OBB is wrong (%lld bytes, sha256 %s); it is deleted", size, got.UTF8String ?: "?");
+                [NSFileManager.defaultManager removeItemAtPath:obb error:nil];
+                show_message(_vc, @"That is not the right OBB",
+                             @"PvZ2 Thyme needs its own expansion file. Choose " @PVZ2_OBB_NAME @".");
+                [self askObb];
+                return;
+            }
+            _chosenObb = [NSURL fileURLWithPath:obb];
+            [[NSURL fileURLWithPath:_obbDir] setResourceValue:@YES forKey:NSURLIsExcludedFromBackupKey error:nil];
+            tl_log_line("ios: the OBB is imported and checked (%lld bytes)", size);
+            if (_started) _started();
+        }];
+    }
+}
+
+- (void)askObb
+{
+    [self ask:@"The expansion file" body:@"Now choose the OBB (" @PVZ2_OBB_NAME @")." apk:NO];
+}
+
+/* Copy the picked file into the app's own storage. The picker's URL is a security-scoped
+ * resource: start/stop access around the read, and copy as a byte stream so a 1.3 GB OBB
+ * is not read twice. */
+- (void)copyUrl:(NSURL *)url to:(NSString *)dest then:(void (^)(void))done
+{
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSString *dir = [dest stringByDeletingLastPathComponent];
+    [fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+    [fm removeItemAtPath:dest error:nil];
+    BOOL scoped = [url startAccessingSecurityScopedResource];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSError *err = nil;
+        [fm copyItemAtURL:url toURL:[NSURL fileURLWithPath:dest] error:&err];
+        if (scoped) [url stopAccessingSecurityScopedResource];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (err) {
+                tl_log_line("ios: could not copy %s: %s", url.path.UTF8String ?: "?", err.localizedDescription.UTF8String);
+                show_message(_vc, @"Could not copy the file", err.localizedDescription);
+            } else {
+                done();
+            }
+        });
+    });
+}
+
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller
+{
+    (void)controller;
+    tl_log_line("ios: the document picker was cancelled");
+}
+
+/* The entry point: one short note, then the APK. */
+- (void)begin
+{
+    [self ask:@"Game files needed"
+          body:@"PvZ2 Thyme ships no game files. Choose your own APK first, then the OBB."
+           apk:YES];
+}
+@end
+
+static PVZ2GameImporter *g_game_importer;
+
 #pragma mark - the first launch: the expansion file
 
 /* The slim app carries no OBB (1.3 GB of the game's data): it downloads it on the
@@ -1467,7 +1639,7 @@ static NSDictionary *obb_info(void)
     NSArray *urls = plist[@"PVZ2ObbURLs"];
     NSString *sha = plist[@"PVZ2ObbSHA256"];
     NSNumber *size = plist[@"PVZ2ObbSize"];
-    NSString *name = plist[@"PVZ2ObbName"] ?: @"main.713.com.ea.game.pvz2_thy.obb";
+    NSString *name = plist[@"PVZ2ObbName"] ?: @PVZ2_OBB_NAME;
     if (![urls isKindOfClass:NSArray.class] || !urls.count || !sha.length || size.longLongValue <= 0) return nil;
     return @{ @"urls": urls, @"sha": sha.lowercaseString, @"size": size, @"name": name };
 }
@@ -2111,10 +2283,15 @@ static NSDictionary *obb_info(void)
         g_obb_download = nil;
     }
     if (!have_inputs) {
-        tl_log_line("ios: no APK/OBB in Documents; see the app's README");
-        show_message(vc, @"Game files needed",
-                     @"Put your PvZ2 Thyme .apk in this app's Documents folder and the OBB at "
-                      "Documents/obb/main.713.com.ea.game.pvz2_thy.obb, then relaunch.");
+        /* The empty app has no game: walk the player through importing their own APK
+         * and OBB with the document picker. When both are in and checked, the game starts. */
+        tl_log_line("ios: no APK/OBB in Documents; offering to import them");
+        __weak typeof(self) weakSelf = self;
+        g_game_importer = [[PVZ2GameImporter alloc] initWithDocs:docs controller:vc started:^{
+            g_game_importer = nil;
+            if (find_inputs(docs)) [weakSelf startGameIn:vc];
+        }];
+        [g_game_importer begin];
         return;
     }
     [self startGameIn:vc];
@@ -2150,7 +2327,7 @@ static NSDictionary *obb_info(void)
     [view layoutIfNeeded];
     [view updateSafeInsets];
 
-    g_cfg = (tl_ga_config){ .apk_path = g_apk, .data_dir = g_data, .package_name = "com.ea.game.pvz2_thy",
+    g_cfg = (tl_ga_config){ .apk_path = g_apk, .data_dir = g_data, .package_name = PVZ2_PKG,
                             .width = g_w, .height = g_h, .metal_layer = (__bridge void *)layer,
                             .angle_egl = g_egl, .angle_gles = NULL, .frame_dir = NULL, .frame_every = 0 };
 

@@ -29,6 +29,11 @@
 #define PVZ2_OBB_SIZE 912113664LL
 #define PVZ2_OBB_SHA256 "05e3ad5dadc9bbc288e1c6e3e9c0eb6c9c3e6eba9cf5e06a14737f0e253b61cc"
 
+/* The APK the player imports: its size and sha256, checked before it runs, so a
+ * wrong or truncated APK is refused instead of starting and failing later. */
+#define PVZ2_APK_SIZE 45379753LL
+#define PVZ2_APK_SHA256 "69ceb8f16c558605dab76c3e7a4109c940494290a869d1fdb17879be4915bc14"
+
 /* Thyme keeps everything inside the OBB: no CDN archive, nothing to fetch. */
 #define PVZ2_HAS_CDN 0
 

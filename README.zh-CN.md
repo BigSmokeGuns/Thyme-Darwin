@@ -75,8 +75,23 @@ GitHub 的 macOS runner 两者都有，所以工作流是常规的构建方式�
 在自己已有的 Mac 上，不走工作流、同样的一件事：
 
 ```sh
-./build.sh --ios --apk <APK> --obb <OBB> --out out
+./build.sh --ios --slim --apk <APK> --obb <OBB> --out out
 ```
+
+`--slim` 会产出一个不含游戏的 .ipa（约 60 MB）。装好之后，再导入你自己的 APK 和 OBB，
+和 Windows 的 zip 一样。
+
+## 在 iOS 上安装
+
+.ipa 不含游戏。你用 Sideloadly、AltStore 或 Xcode 装好并为自己的设备签名后，
+应用会在首次启动时一步步引导你导入自己的模组副本：
+
+1. 打开应用，它先用系统文件选择器要 APK，再要 OBB。
+2. 每个文件都会对照构建时的 SHA-256 校验，错的会被拒绝。
+3. 两个文件都到位后，游戏才开始。
+
+你也可以通过「文件」App 或 Finder 自己放文件（`UIFileSharingEnabled` 已开启）：
+`Documents/pvz2.apk` 和 `Documents/obb/main.713.com.ea.game.pvz2_thy.obb`。
 
 ## 一段话讲清原理
 
@@ -89,6 +104,7 @@ GitHub 的 macOS runner 两者都有，所以工作流是常规的构建方式�
 ## 限制
 
 - iOS 15.5 及以上，且 IPA 要用你平时用的方式为你的设备签名。
+- .ipa 不含游戏：你需要自带 APK 和 OBB（见「在 iOS 上安装」）。
 - 可能不完全支持 Android 版的存档。建议开新档。
 - Windows 程序目前是 ARM64。x64 构建在首次启动时翻译游戏代码，需要一段时间。
 - 游戏文件从不进本仓库，以后也不会。你需要自己的模组副本。

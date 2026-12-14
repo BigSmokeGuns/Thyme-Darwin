@@ -97,7 +97,10 @@ jobs:
             "iPhone/iPad") platforms=(--ios) ;;
             *) platforms=(--ios --mac) ;;
           esac
-          ./build.sh "${platforms[@]}" --apk "$APK" --obb "$OBB" --out out
+          # The .ipa ships no game: the player imports their own APK and OBB, the way the
+          # Windows zip does. --slim drops both from the bundle; the OBB's links, size and
+          # sha256 stay in the app's Info.plist so it can fetch the OBB for the player.
+          ./build.sh "${platforms[@]}" --slim --apk "$APK" --obb "$OBB" --out out
 
       - name: What came out
         run: |

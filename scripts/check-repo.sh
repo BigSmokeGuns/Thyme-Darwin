@@ -80,5 +80,18 @@ files="$(git ls-files '*.md' 'release-notes/*' | grep -v -e '^runtime/tools/vend
 hits="$(printf '%s\n' "$files" | xargs grep -n $'\xe2\x80\x94' 2>/dev/null)"
 [ -z "$hits" ] || { printf '%s\n' "$hits" | sed 's/^/check-repo: U+2014 at /' >&2; bad=1; }
 
+# No game files and no download links: the APK and OBB are EA's, they live in the
+# draft release "build-inputs" and are never committed. The repository may describe
+# them (names, sizes, hashes) but must not carry them or link straight to a copy.
+# The tracked files are scanned, so an untracked local copy does not trip this.
+forbidden_ext='apk|obb|pak|ptx|rton|pam|so|dylib|ipa|dmg|zip|jar|aab|xapk'
+stray="$(git ls-files | grep -iE "\.($forbidden_ext)$" | grep -v -e '^runtime/tools/vendor/' -e '^converter/third_party/' -e '^docs/screenshots/' -e '\.ico$' -e '^prebuilt/.*/libANGLE-shared\.dylib$' || true)"
+[ -z "$stray" ] || { printf '%s\n' "$stray" | sed 's/^/check-repo: game/binary file committed: /' >&2; bad=1; }
+
+# No direct links to the game's files or to a cracking/hosting copy. The build reads the
+# draft release through its own token (scripts/fetch-inputs.py), so no URL belongs in prose.
+leaky="$(git ls-files '*.md' 'release-notes/*' '*.yml' '*.yaml' | grep -v -e '^runtime/tools/vendor/' -e '^converter/third_party/' | xargs grep -niE 'https?://[^ )]*\.(apk|obb|ipa|pak|ptx|rton)([ ?)]|$)|mega\.nz|mediafire|drive\.google\.com.*\.(apk|obb)' 2>/dev/null)"
+[ -z "$leaky" ] || { printf '%s\n' "$leaky" | sed 's/^/check-repo: game-file link in prose: /' >&2; bad=1; }
+
 [ "$bad" = 0 ] && echo "check-repo: all good"
 exit "$bad"

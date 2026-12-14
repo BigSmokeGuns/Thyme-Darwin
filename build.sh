@@ -6,9 +6,10 @@
 # Without --ios, --ios-sim or --mac, iOS and Mac are built. --apk and --obb take a file, or a link
 # (direct, Google Drive or MEGA) that is downloaded first; without --obb the OBB
 # comes from the mod's own release. --mod-lib is a kept copy of the mod's library this version
-# pins, for when the mod's link has moved on to a newer one (scripts/mod-lib.py). --slim makes the apps without the OBB inside
-# (the IPA is about 60 MB, the Mac disk image about 65 MB): they download it themselves
-# on their first launch. --quick reuses the game's converted code from the last
+# pins, for when the mod's link has moved on to a newer one (scripts/mod-lib.py). --slim makes the apps with no game in them
+# (the IPA is about 60 MB, the Mac disk image about 65 MB): the player imports their own APK and
+# OBB, exactly as the Windows zip asks, and the host fetches the OBB for them when the build pins
+# a download link. --quick reuses the game's converted code from the last
 # build in the same --out and skips the disk image: the fast loop while working
 # on runtime/. VERSION sets our version; data/game-1.0.thy.json sets the game version.
 # --reuse-converted reuses the converted code but still makes the disk image (release variants).
@@ -172,7 +173,12 @@ if [ "$WANT_IOS" = 1 ] || [ "$WANT_IOS_SIM" = 1 ]; then
     IOS_OBB="$OBB"; [ "$SLIM" = 1 ] && IOS_OBB=none
     if [ "$WANT_IOS" = 1 ]; then
         step "building the iOS app"
-        GAME_APK="$APK" GAME_OBB="$IOS_OBB" GAME_CDN_TAR="$CDN" \
+        # A slim app carries no game at all: the player imports their own APK and OBB
+        # (the way the Windows program asks for them). The bundle keeps only the links,
+        # size and sha256 the host needs to fetch and check the OBB, and the icon the
+        # repository ships (the APK is not here to take one from).
+        IOS_APK="$APK"; [ "$SLIM" = 1 ] && IOS_APK=""
+        GAME_APK="$IOS_APK" GAME_OBB="$IOS_OBB" GAME_CDN_TAR="$CDN" \
         OBB_URLS="$OBB_URLS" OBB_SHA256="$OBB_SHA256" OBB_SIZE="$OBB_SIZE" OBB_NAME="$OBB_NAME" \
         AOT_DYLIB_DIR="$WORK/ios-dylibs" BUNDLE_ID="${BUNDLE_ID:-io.github.bigsmokeguns.thyme-darwin}" \
             bash "$ROOT/runtime/tools/regress/build-ios-ipa.sh" "$WORK/ios"
@@ -182,7 +188,7 @@ if [ "$WANT_IOS" = 1 ] || [ "$WANT_IOS_SIM" = 1 ]; then
 
     if [ "$WANT_IOS_SIM" = 1 ]; then
         step "building the iOS Simulator app"
-        GAME_APK="$APK" GAME_OBB="$IOS_OBB" GAME_CDN_TAR="$CDN" \
+        GAME_APK="$IOS_APK" GAME_OBB="$IOS_OBB" GAME_CDN_TAR="$CDN" \
         OBB_URLS="$OBB_URLS" OBB_SHA256="$OBB_SHA256" OBB_SIZE="$OBB_SIZE" OBB_NAME="$OBB_NAME" \
         AOT_DYLIB_DIR="$WORK/ios-dylibs" BUNDLE_ID="${BUNDLE_ID:-io.github.bigsmokeguns.thyme-darwin}" \
         IOS_SIM=1 IOS_SIM_APP="$OUT/PvZ2-Thyme-sim.app" \

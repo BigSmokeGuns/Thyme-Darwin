@@ -34,14 +34,14 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NOTES = os.path.join(ROOT, "release-notes")
-GROUPS = [("feat", "Features"), ("fix", "Fixes"), ("perf", "Performance")]
+GROUPS = [("feat", "新功能"), ("fix", "修复"), ("perf", "性能")]
 TITLE = re.compile(r"^(\w+)(?:\(([^)]+)\))?!?: (.+)$")
 # What each release file is, by the end of its name
-KINDS = [("-iOS.ipa", "iPhone / iPad"), ("-iOS-Full.ipa", "iPhone / iPad, game data included"),
-         ("-Mac.dmg", "Mac (Apple silicon)"), ("-Mac-Full.dmg", "Mac, game data included"),
-         ("-Windows-Setup.exe", "Windows (Intel/AMD and ARM)"),
-         ("-Windows-x64.zip", "Windows Intel/AMD, portable"),
-         ("-Windows-ARM64.zip", "Windows on ARM, portable")]
+KINDS = [("-iOS.ipa", "iPhone / iPad"), ("-iOS-Full.ipa", "iPhone / iPad（含游戏数据）"),
+         ("-Mac.dmg", "Mac（Apple 芯片）"), ("-Mac-Full.dmg", "Mac（含游戏数据）"),
+         ("-Windows-Setup.exe", "Windows（Intel/AMD 与 ARM，安装版）"),
+         ("-Windows-x64.zip", "Windows Intel/AMD 便携版"),
+         ("-Windows-ARM64.zip", "Windows ARM 便携版")]
 # The one-click line at the top: the file most people want on each platform
 QUICK = [("-iOS.ipa", "iPhone / iPad"), ("-Mac.dmg", "Mac"), ("-Windows-Setup.exe", "Windows")]
 
@@ -136,8 +136,8 @@ def all_changes(tag, since, repo):
             scope = f"{m.group(2)}: " if m.group(2) else ""
             groups[m.group(1)].append(f"- {scope}{m.group(3)} ({sha})")
     parts = [f"**{name}**\n" + "\n".join(groups[kind]) for kind, name in GROUPS if groups[kind]]
-    parts.append(f"**Full changelog:** [{since}...{tag}](https://github.com/{repo}/compare/{since}...{tag})")
-    return "<details>\n<summary>All changes</summary>\n\n" + "\n\n".join(parts) + "\n\n</details>"
+    parts.append(f"**完整变更日志：** [{since}...{tag}](https://github.com/{repo}/compare/{since}...{tag})")
+    return "<details>\n<summary>全部改动</summary>\n\n" + "\n\n".join(parts) + "\n\n</details>"
 
 
 def size(n):
@@ -160,7 +160,7 @@ def downloads(files):
                 rows.append(f"| {what} | `{name}` | {size(n)} |")
     if not rows:
         sys.exit("no release files (IPA, DMG or Windows setup) to list")
-    return "| Device | File | Size |\n|---|---|---|\n" + "\n".join(rows)
+    return "| 设备 | 文件 | 大小 |\n|---|---|---|\n" + "\n".join(rows)
 
 
 def quick_links(files, tag, repo):
@@ -171,7 +171,7 @@ def quick_links(files, tag, repo):
             if name.endswith(suffix):
                 links.append(f"[{what}](https://github.com/{repo}/releases/download/{tag}/{name})")
                 break
-    return "**Download:** " + " · ".join(links) if links else None
+    return "**下载：** " + " · ".join(links) if links else None
 
 
 def page(args):
@@ -179,7 +179,7 @@ def page(args):
     footer = open(os.path.join(NOTES, "footer.md")).read().strip()
     footer = footer.replace("{downloads}", downloads(files)).replace("{repo}", args.repo)
     quick = quick_links(files, args.tag, args.repo)
-    parts = ([quick] if quick else []) + ["## What's new", whats_new(args.version)]
+    parts = ([quick] if quick else []) + ["## 更新内容", whats_new(args.version)]
     changes = all_changes(args.tag, args.since, args.repo)
     if changes:
         parts.append(changes)

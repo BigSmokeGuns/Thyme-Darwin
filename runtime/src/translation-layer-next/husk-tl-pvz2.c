@@ -6282,11 +6282,22 @@ static void *gl_main(void *arg)
             }
 #endif
             double t = now_s();
-            if (last == 0 || t - last > 0.15 || !atomic_load(&g_save_gate_read)) smooth_since = t;
+            /* A stall restarts the clock: the save being read is the stall that matters. */
+            if (last == 0 || t - last > 0.15) smooth_since = t;
             last = t;
-            if (t - smooth_since >= 2.0) {
+            /* Two smooth seconds once the gate has been read; fifteen without it. The gate
+             * is a probe into the guest's own MainMenu object (an address and a vtable), and
+             * a build that moves either of them leaves it unread for the whole session --
+             * and then the surface stays the size the game started at and every resize is a
+             * stretch of that picture rather than a new one, which is what a jagged,
+             * soft-edged window looks like. The menu is up within ten seconds, so fifteen
+             * is after the start without being a guess about the guest's layout. */
+            double need = atomic_load(&g_save_gate_read) ? 2.0 : 15.0;
+            if (t - smooth_since >= need) {
                 atomic_store(&g_started, true);
-                tl_log_line("pvz2: the game has started (its save is loaded, and it has run smoothly for 2 s)");
+                tl_log_line(atomic_load(&g_save_gate_read)
+                                ? "pvz2: the game has started (its save is loaded, and it has run smoothly for 2 s)"
+                                : "pvz2: the game has started (15 s smoothly; the save gate was not read on this build)");
             }
         }
         /* A test hook: raise a signal on the game thread, so that the guest's

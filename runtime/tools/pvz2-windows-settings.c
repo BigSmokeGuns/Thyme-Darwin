@@ -1166,7 +1166,11 @@ static void register_classes(void)
     wc.lpszClassName = L"Pvz2ThymeSettings";
     wc.hCursor = LoadCursor(NULL, IDC_ARROW);
     wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
-    wc.hIcon = LoadIcon(NULL, IDI_APPLICATION);
+    /* The program's icon (win-manifest.rc: resource 1, written from the game's APK before
+     * the build), not Windows' generic one. */
+    wc.hIcon = LoadIconW(wc.hInstance, MAKEINTRESOURCEW(1));
+    if (!wc.hIcon) wc.hIcon = LoadIcon(NULL, IDI_APPLICATION);
+    wc.hIconSm = wc.hIcon;
     RegisterClassExW(&wc);
     done = 1;
 }

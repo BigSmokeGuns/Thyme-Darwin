@@ -73,6 +73,19 @@ int tl_win_obb_ensure(const char *data_dir, const char *exe_dir);
  * the start the surface follows the window's client size and drawing and touch are 1:1. */
 #define DESIGN_W 1748
 #define DESIGN_H 804
+
+/* How much the game draws above the picture, before the window has it. The game's
+ * own content is laid out for 1536 lines (it says so in the log: "the design is
+ * 1536 tall"), so a window shorter than that shows every sprite minified -- and a
+ * minified sprite without mipmaps is where the jagged edges and the shimmer come
+ * from. Drawing at 150% and letting DXGI average it down into the window is
+ * supersampling: the same aliasing, resolved instead of shown.
+ *
+ * The cost is bounded: the surface is never bigger than this many pixels, so a
+ * 4K window stays at 100% and a small one is drawn as sharply as the budget
+ * allows. %d of it is the picture itself (100% = off). */
+#define RENDER_BUDGET_PX (4200u * 1000u)
+static int g_render_scale;   /* percent; 0 = as much as the budget allows */
 #define MIN_CLIENT_W 800
 #define MIN_CLIENT_H 450
 #define WINDOW_STYLE (WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME | WS_CLIPCHILDREN)
@@ -1149,6 +1162,20 @@ static void view_layout(void)
     if (g_starting && sh < DESIGN_H) {
         sh = DESIGN_H;
         sw = (int)((double)vw * (double)sh / (double)vh + 0.5);
+    } else {
+        /* Supersampling (see RENDER_BUDGET_PX): a multiple of the picture, which
+         * ANGLE keeps as the backbuffer and DXGI averages into the window. */
+        int pct = g_render_scale;
+        if (pct <= 0) {
+            pct = 100;
+            while (pct < 200 && (double)vw * (double)vh * (double)(pct + 25) * (double)(pct + 25) / 10000.0 <=
+                                    (double)RENDER_BUDGET_PX)
+                pct += 25;
+        }
+        if (pct > 100) {
+            sh = (int)((double)vh * (double)pct / 100.0 + 0.5);
+            sw = (int)((double)vw * (double)pct / 100.0 + 0.5);
+        }
     }
     if (g_starting && g_surface_locked) {
         /* The game's surface is the size it started with; a window resize
@@ -3508,6 +3535,20 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     return DefWindowProcW(h, msg, wp, lp);
 }
 
+/* The program's own icon: win-manifest.rc links the .ico the build writes from the
+ * game's APK as resource 1. A window class without it gets Windows' generic
+ * application icon in the title bar, in Alt-Tab and on the taskbar -- the exe's
+ * icon is only what Explorer shows for the file. */
+static void class_icons(WNDCLASSEXW *wc, HINSTANCE inst)
+{
+    wc->hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1));
+    wc->hIconSm = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON,
+                                   GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON),
+                                   LR_DEFAULTCOLOR);
+    if (!wc->hIcon) wc->hIcon = (HICON)LoadImageW(NULL, (LPCWSTR)IDI_APPLICATION, IMAGE_ICON, 0, 0, LR_SHARED);
+    if (!wc->hIconSm) wc->hIconSm = wc->hIcon;
+}
+
 static HWND make_window(HINSTANCE inst)
 {
     WNDCLASSEXW wc = { sizeof(wc) };
@@ -3515,6 +3556,7 @@ static HWND make_window(HINSTANCE inst)
     wc.lpfnWndProc = wndproc;
     wc.hInstance = inst;
     wc.hCursor = LoadCursor(NULL, IDC_ARROW);
+    class_icons(&wc, inst);
     wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
     wc.lpszClassName = PVZ2_WINDOW_CLASS;
     RegisterClassExW(&wc);
@@ -3553,6 +3595,19 @@ static HWND make_window(HINSTANCE inst)
     g_windowed_style = WINDOW_STYLE;
 
     HWND parent;
+    /* Supersampling, if the player asked for a particular amount: [display]
+     * renderScale, percent, 100 = the picture as it is, 0 = as much as the budget
+     * allows (the default). TL_PVZ2_RENDER_SCALE does the same for one run. */
+    {
+        const char *env = getenv("TL_PVZ2_RENDER_SCALE");
+        int pct = env && *env ? atoi(env) : GetPrivateProfileIntA("display", "renderScale", 0, g_settings_path);
+        if (pct < 50 || pct > 300) pct = 0;
+        g_render_scale = pct;
+        if (pct > 0)
+            tl_log_line("windows: the game draws at %d%% of the picture (renderScale)", pct);
+        else
+            tl_log_line("windows: the game draws as large as the %u-pixel budget allows (100%% is the picture)", RENDER_BUDGET_PX);
+    }
     if (GetPrivateProfileIntA("window", "fullScreenState", g_start_fullscreen, g_settings_path)) {
         HMONITOR mon = monitor_for(&wr);
         MONITORINFO mi = { .cbSize = sizeof(mi) };
@@ -3824,6 +3879,7 @@ static void show_progress_window(HINSTANCE inst)
     wc.hCursor = LoadCursor(NULL, IDC_ARROW);
     wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
     wc.lpszClassName = L"Pvz2ThymePrepare";
+    class_icons(&wc, inst);
     RegisterClassExW(&wc);
 
     UINT dpi = g_hwnd ? GetDpiForWindow(g_hwnd) : 0;

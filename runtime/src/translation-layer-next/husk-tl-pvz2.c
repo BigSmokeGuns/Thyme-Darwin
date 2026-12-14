@@ -111,7 +111,9 @@ void *tl_nwindow_get(void);
  * load, initialise or hook. Set to 1 to build a mod that ships its own libRFLib. */
 #define HAVE_MOD_LIB 0
 
-#define PKG "com.ea.game.pvz2_thy"
+#include "../../tools/pvz2-game.h"
+
+#define PKG PVZ2_PKG
 #define APP "com/popcap/SexyAppFramework/AndroidGameApp"
 #define ACT "com/popcap/SexyAppFramework/SexyAppFrameworkActivity"
 #define ACT2 "com/popcap/PvZ2/PvZ2GameActivity"
@@ -126,11 +128,12 @@ void *tl_nwindow_get(void);
 #define UIEV "com/popcap/SexyAppFramework/AndroidUIEventManager"
 #define FP "FilePickerHelper"
 
-/* These are the package fields read by AndroidGameApp from the pinned APK. */
-#define PVZ2_ANDROID_VERSION_CODE 675
-#define PVZ2_ANDROID_VERSION_NAME "1.4.0"
+/* These are the package fields read by AndroidGameApp from the pinned APK: the
+ * manifest's versionCode and versionName (data/game-*.json). */
+#define PVZ2_ANDROID_VERSION_CODE PVZ2_GAME_VERSION_CODE
+#define PVZ2_ANDROID_VERSION_NAME PVZ2_GAME_VERSION_NAME
 
-#define OBB_NAME "main.675." PKG ".obb"
+#define OBB_NAME PVZ2_OBB_NAME
 
 static struct {
     tl_ga_config cfg;

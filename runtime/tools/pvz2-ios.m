@@ -11,7 +11,7 @@
  * UIFileSharingEnabled is set, which this app's Info.plist does):
  *
  *   Documents/pvz2.apk                              the APK
- *   Documents/obb/main.675.com.ea.game.pvz2_rfl.obb the OBB (found beside the APK)
+ *   Documents/obb/<the game's OBB> the OBB (found beside the APK)
  *
  * Writable state goes to Documents/data. Logs go to Documents/pvz2.log.
  *
@@ -44,6 +44,7 @@
 #include "husk-tl-pvz2.h"
 #include "husk-tl-cdn.h"
 #include "husk-tl-viewport.h"
+#include "pvz2-game.h"
 #include "pvz2-keys.h"
 #include "pvz2-open-url.h"
 #include "pvz2-notifications.h"
@@ -1467,7 +1468,7 @@ static NSDictionary *obb_info(void)
     NSArray *urls = plist[@"PVZ2ObbURLs"];
     NSString *sha = plist[@"PVZ2ObbSHA256"];
     NSNumber *size = plist[@"PVZ2ObbSize"];
-    NSString *name = plist[@"PVZ2ObbName"] ?: @"main.675.com.ea.game.pvz2_rfl.obb";
+    NSString *name = plist[@"PVZ2ObbName"] ?: @PVZ2_OBB_NAME;
     if (![urls isKindOfClass:NSArray.class] || !urls.count || !sha.length || size.longLongValue <= 0) return nil;
     return @{ @"urls": urls, @"sha": sha.lowercaseString, @"size": size, @"name": name };
 }
@@ -2113,8 +2114,8 @@ static NSDictionary *obb_info(void)
     if (!have_inputs) {
         tl_log_line("ios: no APK/OBB in Documents; see the app's README");
         show_message(vc, @"Game files needed",
-                     @"Put your Reflourished .apk in this app's Documents folder and the OBB at "
-                      "Documents/obb/main.675.com.ea.game.pvz2_rfl.obb, then relaunch.");
+                     @"Put the game's .apk in this app's Documents folder and the OBB at "
+                      "Documents/obb/" PVZ2_OBB_NAME ", then relaunch.");
         return;
     }
     [self startGameIn:vc];
@@ -2150,7 +2151,7 @@ static NSDictionary *obb_info(void)
     [view layoutIfNeeded];
     [view updateSafeInsets];
 
-    g_cfg = (tl_ga_config){ .apk_path = g_apk, .data_dir = g_data, .package_name = "com.ea.game.pvz2_rfl",
+    g_cfg = (tl_ga_config){ .apk_path = g_apk, .data_dir = g_data, .package_name = PVZ2_PKG,
                             .width = g_w, .height = g_h, .metal_layer = (__bridge void *)layer,
                             .angle_egl = g_egl, .angle_gles = NULL, .frame_dir = NULL, .frame_every = 0 };
 

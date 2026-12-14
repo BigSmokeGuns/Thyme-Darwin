@@ -51,7 +51,7 @@
 #include "pvz2-windows-darkmode.h"
 #include "pvz2-windows-identity.h"
 #include "pvz2-windows-updates.h"
-#include "../win/pvz2-obb-win.h"
+#include "pvz2-game.h"
 #if defined(__x86_64__)
 /* A bounded preview proves the first-start UI without translating the game. */
 static ULONGLONG g_progress_preview_until, g_progress_preview_start, g_progress_preview_ms;
@@ -2214,7 +2214,7 @@ static void pointer_load_art_once(void)
     if (g_pointer_art_state != POINTER_ART_NONE) return;
     g_pointer_art_state = POINTER_ART_LOADING;
     char dir[MAX_PATH + 64], path[MAX_PATH * 2];
-    join(dir, sizeof dir, g_data, "sdcard/Android/obb/com.ea.game.pvz2_rfl");
+    join(dir, sizeof dir, g_data, "sdcard/Android/obb/" PVZ2_PKG);
     join(path, sizeof path, dir, PVZ2_OBB_NAME);
     WIN32_FILE_ATTRIBUTE_DATA attrs;
     if (!GetFileAttributesExA(path, GetFileExInfoStandard, &attrs)) {
@@ -4251,7 +4251,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
      * the player's mock-up had it. Windows' own items (Move, Size, Close) follow. */
     if (!g_fullscreen && !ensure_system_menu(GetSystemMenu(g_hwnd, FALSE))) g_menu_foreign = 1;
 
-    g_cfg = (tl_ga_config){ .apk_path = g_apk, .data_dir = g_data, .package_name = "com.ea.game.pvz2_rfl",
+    g_cfg = (tl_ga_config){ .apk_path = g_apk, .data_dir = g_data, .package_name = PVZ2_PKG,
                             .width = g_sw, .height = g_sh, .metal_layer = g_view, .angle_egl = g_egl,
                             .angle_gles = g_gles, .frame_dir = NULL, .frame_every = 0 };
     const char *frames = getenv("TL_PVZ2_FRAMES");

@@ -45,6 +45,10 @@ else
         echo "check-repo: warning: runtime/win/smoke/first-$G.png, the Windows smoke test's picture, is missing (docs/TESTING.md)" >&2
 fi
 
+# The package, the OBB and the program's title live in one generated header; a game
+# description that changed without it would build a program looking for the wrong file.
+python3 scripts/gen-game-header.py --check || bad=1
+
 # The x64 DLLs' licences (collect-dlls.sh stops the build when the set changes; this says so sooner)
 license_of() {
     case "$1" in

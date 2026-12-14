@@ -1,18 +1,16 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * The game's data (OBB) on Windows, the Mac's PVZ2ObbDownload in Win32:
+ * The game's data (OBB) on Windows. Thyme keeps every asset inside its OBB, so
+ * there is nothing to download: the program looks for the file next to itself,
+ * copies it where the game looks first,
+ * <data>/sdcard/Android/obb/<package>/<name> (pvz2-game.h), checks its size and
+ * sha256, and only then starts the game. A small window shows the copy's
+ * progress, with a message naming the file and where it belongs when it is
+ * missing or wrong.
  *
- * A slim copy carries no OBB (1.3 GB of the game's assets), so the first start
- * downloads it from the link the Mac build uses (pvz2-obb-win.h, from
- * data/game-1.5.0.json), checks its size and sha256, and only then starts the
- * game. The file goes where the game looks first,
- * <data>/sdcard/Android/obb/com.ea.game.pvz2_rfl/<name>, through a .part file
- * and an atomic move. A stopped download keeps its .part and the next try asks
- * for the rest with a Range request. A small window shows the progress, a
- * Cancel button, and a Try Again after a failure.
- *
- * The checks and the paths are the Mac client's: same name, size, sha256,
- * same folder in the data directory, same 256 MB of headroom, same messages.
+ * The player brings the OBB: it is the mod's own data, 870 MB, and this
+ * repository ships none of it. Game/<name> beside the .exe is enough
+ * (TL_PVZ2_OBB names another path).
  */
 #include <windows.h>
 #include <commctrl.h>
@@ -25,14 +23,14 @@
 #include <wchar.h>
 
 #include "husk-obb-win.h"
-#include "pvz2-obb-win.h"
+#include "../tools/pvz2-game.h"
 #include "pvz2-windows-darkmode.h"
 #include "pvz2-windows-identity.h"
 
 void tl_log_line(const char *fmt, ...);
 void tl_win_mkdirs(const char *path);
 
-#define OBB_CLASS L"PvZ2ReflourishedObb"
+#define OBB_CLASS L"PvZ2ThymeObb"
 #define ID_RETRY 1
 #define ID_CANCEL 2
 #define TIMER_PROGRESS 1
@@ -40,7 +38,7 @@ void tl_win_mkdirs(const char *path);
 typedef struct {
     char data[MAX_PATH];
     char exe[MAX_PATH];
-    char url[1024];
+    char src[MAX_PATH * 2];
     char dir[MAX_PATH + 64];
     char final[MAX_PATH + 96];
     char part[MAX_PATH + 100];
@@ -128,10 +126,10 @@ static int check_and_place(char *why, size_t whyn)
     long long hashed = 0;
     if (have != PVZ2_OBB_SIZE || !sha256_file(D.part, hex, &hashed) ||
         _stricmp(hex, PVZ2_OBB_SHA256) != 0) {
-        tl_log_line("windows: the downloaded OBB is wrong (%lld bytes, sha256 %s); it is deleted",
+        tl_log_line("windows: the copied OBB is wrong (%lld bytes, sha256 %s); it is deleted",
                     have, hex[0] ? hex : "?");
         DeleteFileA(D.part);
-        snprintf(why, whyn, "The download was damaged.");
+        snprintf(why, whyn, "The copy was damaged.");
         return 0;
     }
     DeleteFileA(D.final);
@@ -140,128 +138,90 @@ static int check_and_place(char *why, size_t whyn)
         snprintf(why, whyn, "The game's data could not be saved.");
         return 0;
     }
-    tl_log_line("windows: the OBB is downloaded and checked (%lld bytes)", have);
+    tl_log_line("windows: the OBB is copied and checked (%lld bytes)", have);
     return 1;
 }
 
-/* The download itself, on its own thread: WinHTTP with the Mac's rules (the
- * build's URL, resume with Range, 15 s without data is a failure), writing
- * the .part file as it goes. Returns 1 complete, 2 cancelled, 0 failed. */
-static int obb_http(char *why, size_t whyn)
+/* Where the player's copy is: TL_PVZ2_OBB, then Game/<name> and <name> beside
+ * the program, in that order. A file of the wrong size is named and skipped. */
+static int obb_source(void)
 {
-    HINTERNET ses = NULL, con = NULL, req = NULL;
-    FILE *f = NULL;
-    int result = 0;
-    DWORD got = 0;
-    long long have = file_size(D.part);
-    if (have < 0) have = 0;
-    if (have > PVZ2_OBB_SIZE) {
-        DeleteFileA(D.part);
-        have = 0;
+    char try[3][MAX_PATH * 2];
+    const char *env = getenv("TL_PVZ2_OBB");
+    int n = 0;
+    if (env && *env) snprintf(try[n++], sizeof try[0], "%s", env);
+    snprintf(try[n++], sizeof try[0], "%s/Game/%s", D.exe, PVZ2_OBB_NAME);
+    snprintf(try[n++], sizeof try[0], "%s/%s", D.exe, PVZ2_OBB_NAME);
+    for (int i = 0; i < n; i++) {
+        long long size = file_size(try[i]);
+        if (size == PVZ2_OBB_SIZE) { snprintf(D.src, sizeof D.src, "%s", try[i]); return 1; }
+        if (size > 0)
+            tl_log_line("windows: %s is %lld bytes and the game's data is %lld: not it", try[i], size,
+                        PVZ2_OBB_SIZE);
     }
-    wchar_t wurl[2048];
-    if (!MultiByteToWideChar(CP_UTF8, 0, D.url, -1, wurl, 2048)) {
-        snprintf(why, whyn, "The download link is not valid.");
-        return 0;
-    }
-    URL_COMPONENTS uc;
-    memset(&uc, 0, sizeof(uc));
-    uc.dwStructSize = sizeof(uc);
-    uc.dwHostNameLength = (DWORD)-1;
-    uc.dwUrlPathLength = (DWORD)-1;
-    uc.dwExtraInfoLength = (DWORD)-1;
-    if (!WinHttpCrackUrl(wurl, 0, 0, &uc)) {
-        snprintf(why, whyn, "The download link is not valid.");
-        return 0;
-    }
-    wchar_t host[256], path[2048];
-    if (uc.dwHostNameLength >= 256) { snprintf(why, whyn, "The download link is not valid."); return 0; }
-    wcsncpy(host, uc.lpszHostName, uc.dwHostNameLength);
-    host[uc.dwHostNameLength] = 0;
-    int pn = _snwprintf(path, 2048, L"%.*s%.*s", (int)uc.dwUrlPathLength, uc.lpszUrlPath,
-                        (int)uc.dwExtraInfoLength, uc.lpszExtraInfo ? uc.lpszExtraInfo : L"");
-    if (pn <= 0 || pn >= 2048) { snprintf(why, whyn, "The download link is not valid."); return 0; }
+    return 0;
+}
 
-    ses = WinHttpOpen(L"PvZ2 Reflourished/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
-                      WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-    if (!ses) { snprintf(why, whyn, "WinHTTP could not start (%lu).", GetLastError()); goto done; }
-    WinHttpSetTimeouts(ses, 30000, 30000, 30000, 15000);
-    con = WinHttpConnect(ses, host, uc.nPort ? uc.nPort : 443, 0);
-    if (!con) { snprintf(why, whyn, "The connection failed (%lu).", GetLastError()); goto done; }
-    req = WinHttpOpenRequest(con, L"GET", path, NULL, WINHTTP_NO_REFERER,
-                             WINHTTP_DEFAULT_ACCEPT_TYPES,
-                             uc.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0);
-    if (!req) { snprintf(why, whyn, "The request failed (%lu).", GetLastError()); goto done; }
-    if (have > 0) {
-        wchar_t range[80];
-        swprintf(range, 80, L"Range: bytes=%lld-\r\n", have);
-        WinHttpAddRequestHeaders(req, range, (DWORD)-1L, WINHTTP_ADDREQ_FLAG_ADD);
-        tl_log_line("windows: the OBB download resumes");
+/* The copy, on its own thread: 1 MB at a time into a .part file, moved into
+ * place and checked (size and sha256) once it is complete. Returns 1 done,
+ * 2 cancelled, 0 failed. */
+static int obb_copy(char *why, size_t whyn)
+{
+    if (!obb_source()) {
+        tl_log_line("windows: the game's data is not beside the program (looked in TL_PVZ2_OBB, "
+                    "%s/Game and %s)", D.exe, D.exe);
+        snprintf(why, whyn, "Put %hs in the Game folder beside the program, then try again.", PVZ2_OBB_NAME);
+        return 0;
     }
-    tl_log_line("windows: the OBB is downloaded from %s", D.url);
-    if (!WinHttpSendRequest(req, WINHTTP_NO_ADDITIONAL_HEADERS, 0, NULL, 0, 0, 0)) {
-        snprintf(why, whyn, "The request failed (%lu).", GetLastError());
-        tl_log_line("windows: the OBB download stopped: WinHTTP error %lu", GetLastError());
-        goto done;
+    tl_log_line("windows: the game's data is copied from %s", D.src);
+    FILE *in = fopen(D.src, "rb");
+    if (!in) {
+        snprintf(why, whyn, "The game's data could not be read.");
+        return 0;
     }
-    if (!WinHttpReceiveResponse(req, NULL)) {
-        snprintf(why, whyn, "The server did not answer (%lu).", GetLastError());
-        tl_log_line("windows: the OBB download stopped: WinHTTP error %lu", GetLastError());
-        goto done;
+    FILE *out = fopen(D.part, "wb");
+    if (!out) {
+        fclose(in);
+        snprintf(why, whyn, "The game's data could not be copied (is the disk full?).");
+        return 0;
     }
-    DWORD status = 0, size = sizeof(status);
-    WinHttpQueryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-                        WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX);
-    if (have > 0 && status == 206) {
-        /* append at the end of the .part */
-    } else if (status >= 200 && status < 300) {
-        have = 0;                       /* the whole file: start again */
-    } else if (status == 416 && file_size(D.part) == PVZ2_OBB_SIZE) {
-        result = 1;                     /* the .part is already complete */
-        goto done;
-    } else {
-        tl_log_line("windows: the OBB download failed (HTTP %lu)", status);
-        snprintf(why, whyn, "The server answered %lu.", status);
-        goto done;
+    unsigned char *buf = malloc(1 << 20);
+    if (!buf) {
+        fclose(in);
+        fclose(out);
+        snprintf(why, whyn, "Out of memory.");
+        return 0;
     }
-    f = fopen(D.part, have > 0 ? "r+b" : "wb");
-    if (!f) {
-        snprintf(why, whyn, "The download could not be saved.");
-        goto done;
-    }
-    if (have > 0) _fseeki64(f, have, SEEK_SET);
-    atomic_store(&D.written, have);
-    {
-        unsigned char *buf = malloc(1 << 20);
-        if (!buf) { snprintf(why, whyn, "The download could not be saved."); goto done; }
-        for (;;) {
-            if (atomic_load(&D.cancel_flag)) { result = 2; break; }
-            DWORD n = 0;
-            if (!WinHttpReadData(req, buf, 1 << 20, &n)) {
-                tl_log_line("windows: the OBB download stopped: WinHTTP error %lu", GetLastError());
-                snprintf(why, whyn, "The connection stopped (%lu).", GetLastError());
-                break;
-            }
-            if (!n) { result = 1; break; }
-            if (fwrite(buf, 1, n, f) != n) {
-                snprintf(why, whyn, "The download could not be saved (is the disk full?).");
-                break;
-            }
-            have += n;
-            atomic_store(&D.written, have);
+    int result = 1;
+    long long have = 0;
+    atomic_store(&D.written, 0);
+    for (;;) {
+        if (atomic_load(&D.cancel_flag)) { result = 2; break; }
+        size_t n = fread(buf, 1, 1 << 20, in);
+        if (!n) {
+            if (ferror(in)) { snprintf(why, whyn, "The game's data could not be read."); result = 0; }
+            break;
         }
-        free(buf);
+        if (fwrite(buf, 1, n, out) != n) {
+            snprintf(why, whyn, "The game's data could not be copied (is the disk full?).");
+            result = 0;
+            break;
+        }
+        have += (long long)n;
+        atomic_store(&D.written, have);
     }
-    if (result == 1 && have != PVZ2_OBB_SIZE) {
-        tl_log_line("windows: the OBB download stopped early (%lld of %lld bytes)", have, PVZ2_OBB_SIZE);
-        snprintf(why, whyn, "The download stopped early.");
+    free(buf);
+    fclose(in);
+    if (fclose(out) != 0 && result == 1) {
+        snprintf(why, whyn, "The game's data could not be copied (is the disk full?).");
         result = 0;
     }
-done:
-    if (f) fclose(f);
-    if (req) WinHttpCloseHandle(req);
-    if (con) WinHttpCloseHandle(con);
-    if (ses) WinHttpCloseHandle(ses);
+    if (result == 1 && have != PVZ2_OBB_SIZE) {
+        tl_log_line("windows: the copy stopped early (%lld of %lld bytes)", have, PVZ2_OBB_SIZE);
+        snprintf(why, whyn, "The game's data is not all there.");
+        result = 0;
+    }
+    if (result == 0) DeleteFileA(D.part);
     return result;
 }
 
@@ -273,11 +233,11 @@ static DWORD WINAPI obb_worker(void *unused)
     int result;
     atomic_store(&D.written, have > 0 ? have : 0);
     if (have == PVZ2_OBB_SIZE) result = 1;
-    else result = obb_http(why, sizeof(why));
+    else result = obb_copy(why, sizeof(why));
     if (result == 2) { atomic_store(&D.state, 3); return 0; }
     if (!result) {
-        snprintf(D.why, sizeof(D.why), "%s", why[0] ? why : "The download stopped.");
-        tl_log_line("windows: the OBB download stopped: %s", D.why);
+        snprintf(D.why, sizeof(D.why), "%s", why[0] ? why : "The copy stopped.");
+        tl_log_line("windows: the OBB copy stopped: %s", D.why);
         atomic_store(&D.state, 2);
         return 0;
     }
@@ -306,9 +266,9 @@ static void start_worker(void)
 
 static void show_failure(void)
 {
-    SetWindowTextW(D.title, L"The download stopped");
+    SetWindowTextW(D.title, L"The game's data is not here");
     wchar_t msg[512];
-    _snwprintf(msg, 512, L"%hs Check the connection, then try again.", D.why);
+    _snwprintf(msg, 512, L"%hs", D.why);
     SetWindowTextW(D.detail, msg);
     ShowWindow(D.retry, SW_SHOW);
     ShowWindow(D.cancel, SW_SHOW);
@@ -345,7 +305,7 @@ static LRESULT CALLBACK obb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     case WM_COMMAND:
         if (LOWORD(wp) == ID_RETRY) {
             ShowWindow(D.retry, SW_HIDE);
-            SetWindowTextW(D.title, L"Downloading the game's data");
+            SetWindowTextW(D.title, L"Copying the game's data");
             SetWindowTextW(D.detail, L"Starting...");
             SendMessageW(D.bar, PBM_SETPOS, 0, 0);
             if (!enough_space()) { show_failure(); return 0; }
@@ -400,7 +360,7 @@ static void build_window(void)
     if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0)) { area.right = GetSystemMetrics(SM_CXSCREEN); area.bottom = GetSystemMetrics(SM_CYSCREEN); }
     int x = area.left + ((area.right - area.left) - w) / 2;
     int y = area.top + ((area.bottom - area.top) - h) / 2;
-    D.win = CreateWindowExW(0, OBB_CLASS, L"PvZ2 Reflourished", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
+    D.win = CreateWindowExW(0, OBB_CLASS, PVZ2_APP_NAME_W, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
                             x, y, w, h, NULL, NULL, inst, NULL);
     if (!D.win) return;
     pvz2_window_app_id(D.win);
@@ -410,13 +370,13 @@ static void build_window(void)
     HFONT bold = CreateFontW(-MulDiv(14, (int)GetDpiForSystem(), 72), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
                              DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                              DEFAULT_PITCH, L"Segoe UI");
-    D.title = CreateWindowExW(0, L"STATIC", L"Downloading the game's data", WS_CHILD | WS_VISIBLE | SS_LEFT,
+    D.title = CreateWindowExW(0, L"STATIC", L"Copying the game's data", WS_CHILD | WS_VISIBLE | SS_LEFT,
                               scaled(20), scaled(16), scaled(420), scaled(24), D.win, NULL, inst, NULL);
     SendMessageW(D.title, WM_SETFONT, (WPARAM)bold, TRUE);
     D.bar = CreateWindowExW(0, PROGRESS_CLASSW, NULL, WS_CHILD | WS_VISIBLE,
                             scaled(20), scaled(50), scaled(420), scaled(22), D.win, NULL, inst, NULL);
     SendMessageW(D.bar, PBM_SETRANGE32, 0, 1000);
-    D.detail = CreateWindowExW(0, L"STATIC", L"The first start downloads the game's data (1.3 GB) once.",
+    D.detail = CreateWindowExW(0, L"STATIC", L"The first start copies the game's data (870 MB) out of the Game folder once.",
                                WS_CHILD | WS_VISIBLE | SS_LEFT,
                                scaled(20), scaled(82), scaled(420), scaled(44), D.win, NULL, inst, NULL);
     SendMessageW(D.detail, WM_SETFONT, (WPARAM)font, TRUE);
@@ -436,10 +396,7 @@ int tl_win_obb_ensure(const char *data_dir, const char *exe_dir)
     memset(&D, 0, sizeof(D));
     snprintf(D.data, sizeof(D.data), "%s", data_dir);
     snprintf(D.exe, sizeof(D.exe), "%s", exe_dir);
-    const char *urls = getenv("TL_PVZ2_OBB_URLS");
-    if (urls && *urls) snprintf(D.url, sizeof(D.url), "%.*s", (int)strcspn(urls, " "), urls);
-    else snprintf(D.url, sizeof(D.url), "%s", PVZ2_OBB_URL);
-    snprintf(D.dir, sizeof(D.dir), "%s/sdcard/Android/obb/com.ea.game.pvz2_rfl", data_dir);
+    snprintf(D.dir, sizeof(D.dir), "%s/sdcard/Android/obb/" PVZ2_PKG, data_dir);
     snprintf(D.final, sizeof(D.final), "%s/%s", D.dir, PVZ2_OBB_NAME);
     snprintf(D.part, sizeof(D.part), "%s.part", D.final);
 
@@ -449,9 +406,9 @@ int tl_win_obb_ensure(const char *data_dir, const char *exe_dir)
         return 1;
     }
     if (have > 0)
-        tl_log_line("windows: the OBB in the data folder is %lld bytes and this app wants %lld: it is downloaded again",
+        tl_log_line("windows: the OBB in the data folder is %lld bytes and this app wants %lld: it is copied again",
                     have, PVZ2_OBB_SIZE);
-    tl_log_line("windows: the game's data (OBB) is not here yet: it is downloaded first");
+    tl_log_line("windows: the game's data (OBB) is not here yet: it is copied from beside the program");
 
     build_window();
     if (!D.win) {

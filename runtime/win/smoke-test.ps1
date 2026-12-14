@@ -71,16 +71,20 @@ foreach ($need in 'Game', 'Obb', 'Out') { if (-not (Get-Variable $need -ValueOnl
 $noBaseline = $Baseline -and -not (Test-Path -LiteralPath $Baseline)
 if ($noBaseline) { Write-Host "smoke: no baseline picture at ${Baseline}: the pictures are kept, and the test fails"; $Baseline = $null }
 
-$exe = Get-ChildItem -LiteralPath $Game -Filter 'PvZ2 Reflourished*.exe' | Select-Object -First 1
-if (-not $exe) { throw "no PvZ2 Reflourished*.exe in $Game" }
+$exe = Get-ChildItem -LiteralPath $Game -Filter 'PvZ2*.exe' | Select-Object -First 1
+if (-not $exe) { throw "no PvZ2*.exe in $Game" }
 if (-not (Test-Path -LiteralPath (Join-Path $Game 'portable'))) { throw "$Game is not a portable copy (no 'portable' file)" }
 $x64 = $exe.Name -like '*x64*'
 $data = Join-Path $Game 'data'
 $log = Join-Path $data 'pvz2.log'
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 
-# The OBB where the game looks for it, as a hard link: the same volume, no 1.3 GB copy
-$obbDir = Join-Path $data 'sdcard\Android\obb\com.ea.game.pvz2_rfl'
+# The OBB where the game looks for it, as a hard link: the same volume, no 870 MB copy.
+# The package is the OBB's own name, main.<versionCode>.<package>.obb, so a new game
+# version needs nothing here.
+$pkg = (Split-Path $Obb -Leaf) -replace '^main\.\d+\.', '' -replace '\.obb$', ''
+if (-not $pkg -or $pkg -eq (Split-Path $Obb -Leaf)) { throw "cannot read the package out of $(Split-Path $Obb -Leaf)" }
+$obbDir = Join-Path $data "sdcard\Android\obb\$pkg"
 New-Item -ItemType Directory -Force -Path $obbDir | Out-Null
 $obbTo = Join-Path $obbDir (Split-Path $Obb -Leaf)
 if (-not (Test-Path -LiteralPath $obbTo)) {

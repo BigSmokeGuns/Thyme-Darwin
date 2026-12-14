@@ -51,7 +51,7 @@
 #include "pvz2-windows-darkmode.h"
 #include "pvz2-windows-identity.h"
 #include "pvz2-windows-updates.h"
-#include "../win/pvz2-obb-win.h"
+#include "pvz2-game.h"
 #if defined(__x86_64__)
 /* A bounded preview proves the first-start UI without translating the game. */
 static ULONGLONG g_progress_preview_until, g_progress_preview_start, g_progress_preview_ms;

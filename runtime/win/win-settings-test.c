@@ -14,7 +14,7 @@ void tl_log_line(const char *fmt, ...) { (void)fmt; }
 int main(void)
 {
     char temp[MAX_PATH], path[MAX_PATH];
-    if (!GetTempPathA(sizeof(temp), temp) || !GetTempFileNameA(temp, "rfl", 0, path)) return 2;
+    if (!GetTempPathA(sizeof(temp), temp) || !GetTempFileNameA(temp, "thy", 0, path)) return 2;
     int failed = 0;
     pvz2_settings s;
     pvz2_settings_load(path, &s);

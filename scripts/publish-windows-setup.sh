@@ -4,7 +4,7 @@
 # with the SPARKLE_PRIVATE_KEY secret (--key-file - on stdin); by hand it runs on the release
 # Mac with the key from the login keychain, for a setup made outside the workflow.
 #
-#   scripts/publish-windows-setup.sh <PvZ2-Reflourished-<game>-Darwin-<version>-Windows-Setup.exe> --tag <tag>
+#   scripts/publish-windows-setup.sh <PvZ2-Thyme-<game>-Darwin-<version>-Windows-Setup.exe> --tag <tag>
 #       [--key-file <file>]   the EdDSA private key file, or - for stdin (default: the Mac
 #                             app's key in the login keychain, where sign_update looks by itself)
 #       [--notes-html <html>] what the update window shows (default: the CHANGELOG's entry
@@ -78,7 +78,7 @@ python3 "$REPO/scripts/update-windows-appcast.py" "$SETUP" --tag "$TAG" --ed-sig
 python3 "$REPO/scripts/update-windows-appcast.py" --check
 
 if [ "$UPLOAD" = 1 ]; then
-    gh release upload "$TAG" "$SETUP" --repo oenderg/Reflourished-Darwin
+    gh release upload "$TAG" "$SETUP" --repo BigSmokeGuns/Thyme-Darwin
 fi
 if [ "$COMMIT" = 1 ]; then
     git -C "$REPO" add sparkle/windows-appcast.xml

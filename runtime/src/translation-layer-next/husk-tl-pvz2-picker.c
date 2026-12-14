@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * Reflourished's Import/Export menu.
+ * Thyme's Import/Export menu.
  *
  * The mod's libRFLib calls five static methods on FilePickerHelper.  Android
  * posts each one to the UI thread, opens the system document picker and copies

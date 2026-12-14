@@ -155,7 +155,7 @@ static void pvz2_file_picker_install(UIViewController *root)
             panel.canChooseFiles = YES;
             panel.canChooseDirectories = NO;
             panel.allowsMultipleSelection = NO;
-            panel.title = @"Import into PvZ2Thyme";
+            panel.title = @"Import into PvZ2 Thyme";
             panel.prompt = @"Import";
             if (kind == TL_PVZ2_PICK_IMPORT_ZIP) {
                 panel.allowedContentTypes = @[UTTypeZIP];
@@ -174,7 +174,7 @@ static void pvz2_file_picker_install(UIViewController *root)
             NSSavePanel *panel = [NSSavePanel savePanel];
             panel.canCreateDirectories = YES;
             panel.nameFieldStringValue = suggested;
-            panel.title = @"Export from PvZ2Thyme";
+            panel.title = @"Export from PvZ2 Thyme";
             panel.prompt = @"Export";
             tl_log_line("pvz2: file picker: showing the save panel over the game as %s",
                         suggested.UTF8String ?: "");

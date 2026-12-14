@@ -24,4 +24,4 @@ show_tab_view = False
 icon_size = 128
 text_size = 13
 icon_locations = {name: (283, 252), "Applications": (473, 252)}
-hide_extensions = [name]  # "PvZ2 Reflourished", unless the Mac shows all extensions
+hide_extensions = [name]  # "PvZ2 Thyme", unless the Mac shows all extensions

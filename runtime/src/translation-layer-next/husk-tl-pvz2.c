@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * Plants vs. Zombies 2: Reflourished -- the translation-layer driver.
+ * Plants vs. Zombies 2: Thyme -- the translation-layer driver.
  *
  * Why a driver at all: the game is not a NativeActivity and not an engine Husk
  * already knows.  Its Java shell (PvZ2GameActivity -> SexyAppFrameworkActivity)

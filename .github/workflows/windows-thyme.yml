@@ -1,0 +1,262 @@
+name: Thyme for Windows
+
+# Builds the 64-bit Intel/AMD Windows program: the game's own ARM64 Android code,
+# recompiled for the player's PC by ScarletNX on its first start. The APK and the OBB
+# are never in the repository: the smoke test reads them from the draft release
+# "build-inputs", and the zip ships neither.
+#
+#   ->  PvZ2-Thyme-1.0.thy-Windows-x64-<version>.zip, in release v<version>
+#
+# The zip has no game in it: the player puts their APK and OBB in Game/ beside the
+# program (runtime/win/package-thyme.sh's README says so). That keeps this workflow
+# out of the business of shipping 913 MB of EA's files, and keeps the download small.
+#
+# The release is the version's, not this workflow's: "Publish the iOS build" puts the
+# .ipa in the same v<version> page (scripts/publish-release.sh).
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Put the zip in a release once the smoke test passes"
+        type: boolean
+        default: false
+      skip_smoke:
+        description: "Skip the smoke test"
+        type: boolean
+        default: false
+
+# A second dispatch while one is still waiting cancels the first: the wait for a macOS
+# runner is longer than the build itself, so a stale queued run costs the next one its turn.
+concurrency:
+  group: thyme-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  x64:
+    name: x86-64 program
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      TL_WIN_TOOLCHAIN: ${{ github.workspace }}/out/win-toolchain
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Toolchain cache
+        uses: actions/cache@v6
+        with:
+          path: out/win-toolchain
+          key: win-arm64-toolchain-${{ runner.os }}-${{ hashFiles('runtime/win/setup-toolchain.sh', 'runtime/win/fetch-zlib.sh') }}
+
+      - name: Toolchain
+        run: runtime/win/setup-toolchain.sh
+
+      - name: Build tools
+        run: |
+          set -euo pipefail
+          missing=""
+          for tool in cmake ninja zstd; do command -v "$tool" >/dev/null || missing="$missing $tool"; done
+          if [ -n "$missing" ]; then
+            sudo apt-get update -qq
+            for tool in $missing; do
+              case "$tool" in
+                ninja) sudo apt-get install -y -qq ninja-build ;;
+                *)     sudo apt-get install -y -qq "$tool" ;;
+              esac
+            done
+          fi
+
+      # The program's icon is the game's own, out of the APK: nothing of the game is kept in the
+      # repository. Not fatal -- the .ico in the repository stands in if this cannot run.
+      # sips (macOS) scales the game's own PNG into the seven sizes; on Linux the repository's
+      # .ico, made from the same picture, is what the build links.
+      - name: The game's icon
+        if: runner.os == 'macOS'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk="$(python3 -c 'import json,glob;print(json.load(open(glob.glob("data/game-*.json")[0]))["inputs"]["apk_asset"])')"
+          id="$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+            --jq ".[] | select(.draft and .tag_name == \"build-inputs\") | .assets[] | select(.name == \"$apk\") | .id" | head -1)"
+          if [ -z "$id" ]; then echo "no $apk in the draft release: the icon stays the one in the repository"; exit 0; fi
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "$RUNNER_TEMP/thyme.apk"
+          bash runtime/win/make-icon.sh "$RUNNER_TEMP/thyme.apk" runtime/win/pvz2.ico \
+            || echo "make-icon.sh failed: the icon stays the one in the repository"
+          ls -l runtime/win/pvz2.ico
+
+      # The sysroot, zlib and ScarletNX's recompiler: the slow half, and the half that
+      # only changes when the pin does.
+      - name: Sysroot, zlib and ScarletNX cache
+        uses: actions/cache@v6
+        with:
+          path: out/win-x64-cross-work
+          key: win-x64-cross-${{ runner.os }}-${{ hashFiles('runtime/win/x64/cross/*', 'runtime/win/x64/scarletnx/*', 'runtime/win/fetch-zlib.sh') }}
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          runtime/win/build-x64-cross.sh game-portable
+          ls -l "out/win-x64-portable/PvZ2 Thyme x64.exe" out/win-x64-runtime
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: thyme-windows-x64-program
+          path: |
+            out/win-x64-portable/PvZ2 Thyme x64.exe
+            out/win-x64-runtime/*.dll
+          retention-days: 14
+          if-no-files-found: error
+
+  zip:
+    name: The zip
+    needs: x64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: thyme-windows-x64-program
+          path: cross
+
+      # ANGLE is built once per pin by "ANGLE for Windows", not here: the last run that
+      # succeeded has the DLLs this program links against.
+      - name: ANGLE
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/angle-windows.yml/runs?status=success&per_page=1" \
+            --jq '.workflow_runs[0].id')"
+          [ -n "$run" ] || { echo "no successful ANGLE for Windows run" >&2; exit 1; }
+          id="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" \
+            --jq '.artifacts[] | select(.name == "angle-windows-x64" and (.expired | not)) | .id' | head -1)"
+          [ -n "$id" ] || { echo "run $run has no angle-windows-x64 artifact that has not expired" >&2; exit 1; }
+          echo "ANGLE from run $run, artifact $id"
+          mkdir -p prebuilt/win-x64
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > angle.zip
+          unzip -q -o angle.zip -d prebuilt/win-x64
+          ls -l prebuilt/win-x64
+
+      - name: Package
+        run: |
+          set -euo pipefail
+          runtime/win/package-thyme.sh \
+            --exe "cross/win-x64-portable/PvZ2 Thyme x64.exe" \
+            --x64-runtime cross/win-x64-runtime \
+            --out out/win-release
+          sha256sum out/win-release/*.zip
+
+      # The folder, not the .zip inside it: an artifact of one file comes back with that file
+      # unpacked, which is how 0.1.1's Release job ended up holding the program and no zip.
+      # A named artifact of a folder downloads as the folder, so the zip is where it says.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: thyme-windows-x64
+          path: out/win-release
+          retention-days: 14
+          if-no-files-found: error
+
+  smoke:
+    name: Smoke test (x64, real Windows)
+    needs: zip
+    if: inputs.skip_smoke != true
+    runs-on: windows-2025
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: thyme-windows-x64
+          path: zip
+
+      # What the player does with it: unpack, put the game beside the program.
+      - name: Unpack
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $z = Get-ChildItem -LiteralPath zip -Filter *.zip | Select-Object -First 1
+          if (-not $z) { throw "no zip in the artifact" }
+          Expand-Archive -LiteralPath $z.FullName -DestinationPath game
+          Get-ChildItem game | Format-Table Name, Length
+
+      # The game, from the draft release the build reads too. Nothing is committed:
+      # the APK and the OBB are EA's, and they stay in that release.
+      - name: The APK and the OBB
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $j = Get-Content (Get-ChildItem data/game-*.json | Select-Object -First 1) -Raw | ConvertFrom-Json
+          New-Item -ItemType Directory -Force -Path in | Out-Null
+          function Asset($name) {
+            $id = gh api "repos/$env:GITHUB_REPOSITORY/releases" --paginate `
+              --jq ".[] | select(.draft and .tag_name == `"$($j.inputs.release)`") | .assets[] | select(.name == `"$name`") | .id" | Select-Object -First 1
+            if (-not $id) { throw "no $name in the draft release" }
+            gh api -H "Accept: application/octet-stream" "repos/$env:GITHUB_REPOSITORY/releases/assets/$id" > "in/$name"
+            (Get-Item "in/$name").Length
+          }
+          Asset $j.inputs.apk_asset
+          Asset $j.inputs.obb_asset
+          $apk = (Get-FileHash "in/$($j.inputs.apk_asset)" -Algorithm SHA256).Hash.ToLower()
+          if ($apk -ne $j.apk_sha256) { throw "the APK has sha256 $apk, not the game's" }
+          $obb = (Get-FileHash "in/$($j.inputs.obb_asset)" -Algorithm SHA256).Hash.ToLower()
+          if ($obb -ne $j.obb_sha256) { throw "the OBB has sha256 $obb, not the game's" }
+          New-Item -ItemType Directory -Force -Path game/Game | Out-Null
+          Copy-Item "in/$($j.inputs.apk_asset)" game/Game/pvz2.apk
+
+      - name: Start the game twice
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $j = Get-Content (Get-ChildItem data/game-*.json | Select-Object -First 1) -Raw | ConvertFrom-Json
+          Get-ChildItem game | Format-Table Name, Length
+          # No baseline yet for this game: the first run's picture becomes one
+          ./runtime/win/smoke-test.ps1 -Game game -Obb "in/$($j.obb_name)" -Out smoke
+
+      - name: Keep the logs and pictures
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-x64
+          path: smoke
+          retention-days: 14
+          if-no-files-found: ignore
+
+  publish:
+    name: Release
+    needs: [zip, smoke]
+    if: >-
+      always() && (inputs.publish == true || inputs.publish == 'true') && needs.zip.result == 'success' &&
+      (needs.smoke.result == 'success' || needs.smoke.result == 'skipped')
+    runs-on: ubuntu-24.04
+    steps:
+      # fetch-depth 0: the tags, which the release page lists the changes since.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: thyme-windows-x64
+          path: release
+
+      # One release per version, shared with "Publish the iOS build": whoever gets there
+      # first makes v<version>, the other adds its file to the same page.
+      - name: The release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          zip="$(find release -type f -name '*.zip' | head -1)"
+          [ -n "$zip" ] || { echo "no zip under release/:" >&2; find release -ls >&2; exit 1; }
+          bash scripts/publish-release.sh "$zip"

@@ -2,7 +2,7 @@
 # Stage the two architectures for the Windows setup program and (with --zip) the file to carry
 # them to a Windows PC, where runtime\win\installer\build-installer.cmd runs Inno Setup on it.
 #
-#   runtime/win/installer/build-installer.sh --apk "PvZ2 Reflourished 1.5.0.apk" [--tar FILE]
+#   runtime/win/installer/build-installer.sh --apk "PvZ2 Thyme 1.0.thy.apk" [--tar FILE]
 #
 # Options:
 #   --apk FILE         the game's APK, put in Game/ (required)

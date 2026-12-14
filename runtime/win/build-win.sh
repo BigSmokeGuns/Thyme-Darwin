@@ -33,12 +33,12 @@ target="${1:-starttest}"
 # Only the host and the updates module are built differently for the two programs; every
 # other object is shared, so a portable build costs two compiles, not a full rebuild.
 case "$target" in
-    starttest) SRCS="$WIN_CORE $H/win-starttest.c"; OUT="$BIN/rfl-starttest.exe" ;;
+    starttest) SRCS="$WIN_CORE $H/win-starttest.c"; OUT="$BIN/thy-starttest.exe" ;;
     game) SRCS="$WIN_CORE $WIN_GAME"; OUT="$BIN/PvZ2 Thyme.exe"
         LDX="-mwindows -lwinmm -lshell32 -lole32 -luuid -lcomctl32 -lwinhttp -lgdiplus -ldwmapi -luxtheme -lshlwapi -lcomdlg32" ;;
     game-portable) SRCS="$WIN_CORE $WIN_GAME"; OUT="$REPO/out/win-portable$SUF/PvZ2 Thyme.exe"
         LDX="-mwindows -lwinmm -lshell32 -lole32 -luuid -lcomctl32 -lwinhttp -lgdiplus -ldwmapi -luxtheme -lshlwapi -lcomdlg32" ;;
-    settings-test) SRCS="$H/win-settings-test.c $H/../tools/pvz2-windows-settings.c $H/../tools/pvz2-windows-updates.c"; OUT="$BIN/rfl-settings-test.exe"; LDX="-lshell32 -lole32 -luuid -lcomctl32 -lgdi32 -ldwmapi -luxtheme -lshlwapi -lcomdlg32" ;;
+    settings-test) SRCS="$H/win-settings-test.c $H/../tools/pvz2-windows-settings.c $H/../tools/pvz2-windows-updates.c"; OUT="$BIN/thy-settings-test.exe"; LDX="-lshell32 -lole32 -luuid -lcomctl32 -lgdi32 -ldwmapi -luxtheme -lshlwapi -lcomdlg32" ;;
     *) echo "unknown target $target" >&2; exit 2 ;;
 esac
 UPD_DEFS="-DPVZ2_UPDATES=0"

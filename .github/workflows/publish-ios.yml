@@ -1,0 +1,95 @@
+name: Publish the iOS build
+
+# Takes the .ipa a "Thyme for iPhone, iPad and Mac" run made and puts it in the
+# version's release, so it can be downloaded without a GitHub login: a workflow
+# artifact needs one, a release asset does not.
+#
+# The release is v<version>, the same one "Thyme for Windows" puts its zip in, and
+# both files are written by scripts/publish-release.sh: a player picks a version and
+# finds every platform in it, instead of one release per platform.
+#
+# The .ipa is not signed for any device. Sideloadly, AltStore or Xcode sign it with
+# the player's own certificate on the way in (docs/INSTALL-IOS.md).
+#
+#   run_id  the run to take the .ipa from; empty means the newest one that built it
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "The run to take the .ipa from (empty: the newest green build)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      # fetch-depth 0: the tags, which the release page lists the changes since.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Find the run
+        id: run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          id="${RUN:-$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/thyme.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].id')}"
+          [ -n "$id" ] || { echo "no successful iOS run to take the .ipa from" >&2; exit 1; }
+          echo "run=$id" >> "$GITHUB_OUTPUT"
+          echo "taking the .ipa from run $id"
+
+      - name: The .ipa
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ steps.run.outputs.run }}
+        run: |
+          set -euo pipefail
+          aid="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts" \
+            --jq '.artifacts[] | select(.name | startswith("thyme-ios")) | select(.expired | not) | .id' | head -1)"
+          [ -n "$aid" ] || { echo "run $RUN has no thyme-ios artifact that has not expired" >&2; exit 1; }
+          mkdir -p out
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$aid/zip" > ios.zip
+          unzip -q -o ios.zip -d out
+          ls -lh out
+          ipa="$(find out -name '*.ipa' | head -1)"
+          [ -n "$ipa" ] || { echo "no .ipa in the artifact" >&2; exit 1; }
+          echo "ipa=$ipa" >> "$GITHUB_ENV"
+
+          # The release is the version's, so the .ipa's own version has to be this
+          # checkout's: a run from another version would file its build under the
+          # wrong tag, and nobody would notice until someone installed it.
+          . scripts/app-version.sh
+          ipa_version="$(python3 scripts/ipa-version.py "$ipa")"
+          echo "the .ipa says $ipa_version, this checkout says $APP_VERSION"
+          if [ "$ipa_version" != "$APP_VERSION" ]; then
+              echo "that run built $ipa_version, not $APP_VERSION: dispatch this workflow from the branch of the version, or pass a run of it" >&2
+              exit 1
+          fi
+
+          # The name the release page reads the file by ("-iOS.ipa" says which platform it
+          # is, and the table is built from that), and the one a player sees in a folder of
+          # downloads: a build from before the convention is renamed here, not published
+          # under a name the notes cannot place.
+          wanted="PvZ2-Thyme-$GAME_VERSION-$APP_VERSION-iOS.ipa"
+          if [ "$(basename "$ipa")" != "$wanted" ]; then
+              mv "$ipa" "out/$wanted"
+              ipa="out/$wanted"
+              echo "ipa=$ipa" >> "$GITHUB_ENV"
+          fi
+          ls -lh "$ipa"
+
+      - name: The release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash scripts/publish-release.sh "$ipa"

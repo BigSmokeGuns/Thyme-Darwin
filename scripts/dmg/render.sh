@@ -6,7 +6,7 @@
 #
 #   ./render.sh                 background.tiff
 #   ./render.sh preview.png [app]   one 2x picture with the two icons drawn in, to judge the
-#                                   layout (the app's own icon; default: out/PvZ2 Reflourished.app)
+#                                   layout (the app's own icon; default: out/PvZ2 Thyme.app)
 set -euo pipefail
 cd "$(dirname "$0")"
 CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
@@ -26,7 +26,7 @@ draw() {  # draw <out.png> [query]
 if [ $# -gt 0 ]; then
     # The icons as Finder draws them: the app's and the Applications folder's (not kept in
     # the repository).
-    APP="${2:-../../out/PvZ2 Reflourished.app}"
+    APP="${2:-../../out/PvZ2 Thyme.app}"
     [ -d "$APP" ] || { echo "no app at $APP (build one, or name one)" >&2; exit 1; }
     swift - "$APP" "$PWD/preview-app.png" /Applications "$PWD/preview-folder.png" <<'EOF'
 import AppKit

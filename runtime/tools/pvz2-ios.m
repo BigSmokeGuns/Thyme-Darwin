@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * Minimal iOS host for the PvZ2Thyme driver.
+ * Minimal iOS host for the PvZ2 Thyme driver.
  *
  * This is the device counterpart of tools/pvz2-window.m: the same driver, the
  * same off-screen-free path through a real CAMetalLayer, but on UIKit and with
@@ -11,7 +11,7 @@
  * UIFileSharingEnabled is set, which this app's Info.plist does):
  *
  *   Documents/pvz2.apk                              the APK
- *   Documents/obb/main.675.com.ea.game.pvz2_rfl.obb the OBB (found beside the APK)
+ *   Documents/obb/main.713.com.ea.game.pvz2_thy.obb the OBB (found beside the APK)
  *
  * Writable state goes to Documents/data. Logs go to Documents/pvz2.log.
  *
@@ -1467,7 +1467,7 @@ static NSDictionary *obb_info(void)
     NSArray *urls = plist[@"PVZ2ObbURLs"];
     NSString *sha = plist[@"PVZ2ObbSHA256"];
     NSNumber *size = plist[@"PVZ2ObbSize"];
-    NSString *name = plist[@"PVZ2ObbName"] ?: @"main.675.com.ea.game.pvz2_rfl.obb";
+    NSString *name = plist[@"PVZ2ObbName"] ?: @"main.713.com.ea.game.pvz2_thy.obb";
     if (![urls isKindOfClass:NSArray.class] || !urls.count || !sha.length || size.longLongValue <= 0) return nil;
     return @{ @"urls": urls, @"sha": sha.lowercaseString, @"size": size, @"name": name };
 }
@@ -2113,8 +2113,8 @@ static NSDictionary *obb_info(void)
     if (!have_inputs) {
         tl_log_line("ios: no APK/OBB in Documents; see the app's README");
         show_message(vc, @"Game files needed",
-                     @"Put your PvZ2Thyme .apk in this app's Documents folder and the OBB at "
-                      "Documents/obb/main.675.com.ea.game.pvz2_rfl.obb, then relaunch.");
+                     @"Put your PvZ2 Thyme .apk in this app's Documents folder and the OBB at "
+                      "Documents/obb/main.713.com.ea.game.pvz2_thy.obb, then relaunch.");
         return;
     }
     [self startGameIn:vc];

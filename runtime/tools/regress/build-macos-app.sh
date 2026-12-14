@@ -10,7 +10,7 @@
 #   GAME_APK       the game's APK
 #   GAME_OBB       the game's expansion file (the assets); leave it out for a slim app
 #   OBB_URLS, OBB_SHA256, OBB_SIZE   where a slim app downloads the expansion file from
-#   OBB_NAME       the expansion file's name (default: 1.5.0's, main.675.com.ea.game.pvz2_rfl.obb)
+#   OBB_NAME       the expansion file's name (default: 1.5.0's, main.713.com.ea.game.pvz2_thy.obb)
 #   APP_BUILD      override the build number (default: major*10000 + minor*100 + patch)
 # The app version comes from VERSION; the game version comes from data/game-1.5.0.json.
 #   GAME_CDN_TAR   the mod's CDN archive (1.5.0.main.tar)
@@ -27,13 +27,13 @@
 #   Contents/Frameworks/*.dylib          the converted guest libraries and their .facts
 #   Contents/Frameworks/libEGL.dylib     ANGLE: the EGL the driver needs on a Mac
 #   Contents/Frameworks/Sparkle.framework  the updater
-#   Contents/Resources/AppIcon.icns      the app's icon (Reflourished's, from the APK)
+#   Contents/Resources/AppIcon.icns      the app's icon (Thyme's, from the APK)
 #   Contents/Game/pvz2.apk               the game's APK
 #   Contents/Game/obb/*.obb              the game's expansion file
 #   Contents/Game/1.5.0.main.tar         the mod's CDN archive
 #
 # The writable state is not in the bundle: it is in ~/Library/Application Support/PvZ2
-# Reflourished, and the host finds the bundle's pieces relative to its own executable.
+# Thyme, and the host finds the bundle's pieces relative to its own executable.
 set -euo pipefail
 
 R="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -43,7 +43,7 @@ T="$R/src/translation-layer"
 OUT="${1:-$R/build/pvz2-macos}"
 APP="$OUT/PvZ2Thyme.app"
 AOT_DYLIB_DIR="${AOT_DYLIB_DIR:-$R/build/macos-dylibs}"
-OBB_NAME="${OBB_NAME:-main.675.com.ea.game.pvz2_rfl.obb}"
+OBB_NAME="${OBB_NAME:-main.713.com.ea.game.pvz2_thy.obb}"
 # The oldest macOS the app runs on. The settings window needs 14 (SwiftUI's @Observable and
 # toolbar(removing:)). Every piece is built for it explicitly: without a version clang takes
 # the build machine's own, and an app built on a macOS 26 runner then refuses to open on
@@ -182,7 +182,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-# The app's icon: Reflourished's own, out of the APK (as the iOS app's), cut to a Mac
+# The app's icon: Thyme's own, out of the APK (as the iOS app's), cut to a Mac
 # icon's shape by tools/macos-icon.swift. ICON_PNG takes another picture.
 if [ -z "${ICON_PNG:-}" ] && [ -n "${GAME_APK:-}" ]; then
     ICON_PNG="$(mktemp -d)/icon.png"

@@ -2,7 +2,7 @@
 /*
  * The Windows start-up test: load the game's four libraries from the APK, run their
  * constructors and JNI_OnLoad, in the order the driver uses. No window, no GL.
- * Usage: rfl-starttest.exe <apk> [data dir]
+ * Usage: thy-starttest.exe <apk> [data dir]
  */
 #include <stdio.h>
 #include <stdint.h>
@@ -70,7 +70,7 @@ int main(int argc, char **argv)
     if (argc < 2) { fprintf(stderr, "usage: %s <apk> [data dir]\n", argv[0]); return 2; }
     setvbuf(stdout, NULL, _IONBF, 0);
     tl_win_install_crash_handler();
-    tl_set_data_dir(argc > 2 ? argv[2] : "C:/rfl/data");
+    tl_set_data_dir(argc > 2 ? argv[2] : "C:/thy/data");
     char err[200] = "";
     if (!tl_xmem_open((size_t)1536 << 20, err, sizeof(err))) { tl_log_line("start: no executable memory: %s", err); return 1; }
     if (!tl_ld_add_apk(argv[1])) { tl_log_line("start: cannot open the APK %s", argv[1]); return 1; }

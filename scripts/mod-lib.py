@@ -53,7 +53,7 @@ def main():
         print(f"mod-lib: {a.apk} already holds the library this version pins")
         return
     if have != pin["apk_sha256"]:
-        sys.exit(f"mod-lib: this APK's libRFLib.so is not the one Reflourished {game['version']} ships")
+        sys.exit(f"mod-lib: this APK's libRFLib.so is not the one Thyme {game['version']} ships")
 
     if a.lib:
         lib = pathlib.Path(a.lib).read_bytes()

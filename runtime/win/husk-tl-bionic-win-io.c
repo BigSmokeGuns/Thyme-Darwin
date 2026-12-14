@@ -41,7 +41,7 @@ static const char *synth_content(const char *path, char *buf, size_t n)
 {
     SYSTEM_INFO si; GetSystemInfo(&si);
     if (!strcmp(path, "/proc/self/maps") || (!strncmp(path, "/proc/", 6) && strstr(path, "/maps") && !strcmp(strstr(path, "/maps"), "/maps"))) {
-        tl_ld_maps(buf, n, "/data/app/~~husk==/com.ea.game.pvz2_rfl-1/lib/arm64");
+        tl_ld_maps(buf, n, "/data/app/~~husk==/com.ea.game.pvz2_thy-1/lib/arm64");
         return buf;
     }
     if (!strcmp(path, "/proc/cpuinfo")) {

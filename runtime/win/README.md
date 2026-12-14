@@ -19,7 +19,7 @@ time by the runtime's ELF loader (`husk-tl-ld.c`), with no conversion step. Work
   objects, jmp_buf, z_stream, errno values and open() flags are all converted.
 - **Assembly** in the shared files spells symbols with `TL_ASM_NAME` (no underscore on COFF).
 
-## The game program (`PvZ2 Reflourished.exe`)
+## The game program (`PvZ2 Thyme.exe`)
 
 `runtime/win/build-win.sh game` builds the installed program from the shared driver, the Windows
 host (`runtime/tools/pvz2-windows.c`), the settings window
@@ -122,10 +122,10 @@ It is MPL 2.0 with some MIT-covered files; the license texts arrive with the fet
 
 | What | Normal | Portable (`portable` beside the .exe) |
 |---|---|---|
-| Settings file | `%APPDATA%\PvZ2 Reflourished\settings.ini` | `<exe>\data\settings.ini` |
-| The game's state: config, reminders, Nimble | `%APPDATA%\PvZ2 Reflourished` (`config\pvz2-config`, `pvz2-reminders.tsv`, `nimble-persistence.tsv`) | `<exe>\data` |
-| The game's saves (`/sdcard/Android/data/<pkg>`) | `%APPDATA%\PvZ2 Reflourished\sdcard\Android\data\<pkg>` | `<exe>\data\sdcard\Android\data\<pkg>` |
-| Game data: the OBB, the CDN archive, the x64 translation cache, `pvz2.log`, `cache\` | `%LOCALAPPDATA%\PvZ2 Reflourished` | `<exe>\data` |
+| Settings file | `%APPDATA%\PvZ2 Thyme\settings.ini` | `<exe>\data\settings.ini` |
+| The game's state: config, reminders, Nimble | `%APPDATA%\PvZ2 Thyme` (`config\pvz2-config`, `pvz2-reminders.tsv`, `nimble-persistence.tsv`) | `<exe>\data` |
+| The game's saves (`/sdcard/Android/data/<pkg>`) | `%APPDATA%\PvZ2 Thyme\sdcard\Android\data\<pkg>` | `<exe>\data\sdcard\Android\data\<pkg>` |
+| Game data: the OBB, the CDN archive, the x64 translation cache, `pvz2.log`, `cache\` | `%LOCALAPPDATA%\PvZ2 Thyme` | `<exe>\data` |
 
 `TL_DATA` overrides all of it for tests: everything (settings, saves, game data) goes in that
 one folder, so a scripted run touches nothing else. The log, `pvz2.log`, is in the game data
@@ -173,7 +173,7 @@ loads anything. The named mutex is keyed by the data folder's lowercased absolut
 TL_DATA or portable folder is a different game and can run beside the normal one.
 
 The normal installed process, its windows and its Start menu/desktop shortcuts use
-`io.github.oenderg.reflourished`. Portable builds and explicit `--data`/`TL_DATA` runs append
+`io.github.BigSmokeGuns.reflourished`. Portable builds and explicit `--data`/`TL_DATA` runs append
 the data-folder key to that identity; the download, preparing, game and Settings windows
 explicitly keep it. Each identity has its own taskbar group and jump list, whose task links
 name that executable and data folder. The list is committed once at startup, before the OBB
@@ -231,7 +231,7 @@ window's DPI, and they shrink in a narrow bar and disappear below about 20 px.
   and the size the player chose stays. A maximized window is restored first. In Fixed the window
   then keeps the game's shape until the next start (the shape chosen in Settings is kept for then).
 
-`runtime/win/build-win.sh settings-test` builds `out/win/rfl-settings-test.exe`,
+`runtime/win/build-win.sh settings-test` builds `out/win/thy-settings-test.exe`,
 a native Windows test of defaults, old INI migration and round-trip persistence.
 It uses and deletes its own temporary INI, never the player's settings.
 
@@ -392,13 +392,13 @@ are forced merely to inflate a counter.
 
 ## The installer
 
-`out/win-installer/PvZ2-Reflourished-<game>-Darwin-<version>-Windows-Setup.exe` is the setup program: one
+`out/win-installer/PvZ2-Thyme-<game>-Darwin-<version>-Windows-Setup.exe` is the setup program: one
 file for both architectures. On ARM64 Windows it installs the ARM64 program, everywhere else
 the x64 one. It is made with Inno Setup 7 on Windows (the release workflow, or a PC):
 `runtime/win/installer/build-installer.sh` stages both trees and (with `--zip`) writes the file
 to carry them to a PC, and
 `runtime/win/installer/build-installer.cmd` runs `pvz2.iss` on it. It installs for the current
-user without an administrator prompt into `%LOCALAPPDATA%\Programs\PvZ2 Reflourished`, makes the
+user without an administrator prompt into `%LOCALAPPDATA%\Programs\PvZ2 Thyme`, makes the
 Start menu entry (a desktop shortcut is a task that starts unchecked), and Windows' Installed
 apps lists it with the game's icon. Neither staged tree carries a `portable` file.
 
@@ -408,9 +408,9 @@ separate x64 one about 74 MB, so one setup gives an ARM64 player 120 MB instead 
 x64 player 120 instead of 74. The project keeps one setup: one download link, one feed item
 shape, and one file to sign.
 
-Uninstalling deletes the program folder and `%LOCALAPPDATA%\PvZ2 Reflourished` (the OBB, the
+Uninstalling deletes the program folder and `%LOCALAPPDATA%\PvZ2 Thyme` (the OBB, the
 CDN archive, the x64 translation cache and the log), then asks "Also delete your saves and
-settings?" with No selected, about `%APPDATA%\PvZ2 Reflourished`; a silent uninstall keeps them.
+settings?" with No selected, about `%APPDATA%\PvZ2 Thyme`; a silent uninstall keeps them.
 An install over an older version (the same AppId) keeps both data folders. If the game is
 running, Setup offers to close it, and a close from another program skips the game's own
 "Ask before quitting" prompt (that prompt is for the player at the window) and still saves.
@@ -418,7 +418,7 @@ running, Setup offers to close it, and a close from another program skips the ga
 ## Zips
 
 `runtime/win/package-zip.sh --arch all --apk <apk> [--tar <1.5.0.main.tar>]` makes
-`out/zips/PvZ2-Reflourished-<game>-Darwin-<version>-Windows-{ARM64,x64}.zip`: the portable program, ANGLE and
+`out/zips/PvZ2-Thyme-<game>-Darwin-<version>-Windows-{ARM64,x64}.zip`: the portable program, ANGLE and
 its license, a `licenses` folder (below), `Game/` (the APK and the CDN archive), a `portable` file and a README. The
 `portable` file is what makes the program keep everything in `data\` beside the .exe (saves,
 settings, the OBB, the x64 translation cache and the log), so deleting the folder removes all
@@ -437,7 +437,7 @@ beside the program, and Windows' own DLLs come from the system. See
 
 Both the setup's trees and the zips carry a `licenses` folder from `runtime/win/licenses`:
 `README.txt` (what each part is, its license and where its source is), our `LICENSE` as
-`PvZ2-Reflourished.txt`, darkmodelib's MPL-2.0 and MIT texts and Zstandard's (both built into
+`PvZ2-Thyme.txt`, darkmodelib's MPL-2.0 and MIT texts and Zstandard's (both built into
 the program), and for x64 also ScarletNX's GPLv3 (the x64 program as a whole is distributed
 under GPLv3), libc++'s (built into it) and winpthreads' (the MSYS2 DLL beside it). ANGLE's and WinSparkle's stay beside
 the program as `LICENSE-ANGLE.txt` and `LICENSE-WinSparkle.txt`. When the x64 program's DLL list
@@ -448,10 +448,10 @@ changes, update `runtime/win/licenses/x64` (the texts are in MSYS2's `/clang64/s
 ```sh
 export TL_WIN_TOOLCHAIN=~/somewhere/win-toolchain   # an empty folder the first time
 runtime/win/setup-toolchain.sh                      # llvm-mingw, and the two zlibs
-runtime/win/build-win.sh starttest                  # out/win/rfl-starttest.exe
+runtime/win/build-win.sh starttest                  # out/win/thy-starttest.exe
 ```
 
-`rfl-starttest.exe <apk> <data dir>` loads the four libraries, runs their constructors and
+`thy-starttest.exe <apk> <data dir>` loads the four libraries, runs their constructors and
 JNI_OnLoad, and the mod's library, and logs each step.
 
 The x86-64 programs are built on Windows, in MSYS2's CLANG64 shell:
@@ -462,7 +462,7 @@ runtime/win/x64/scarletnx/build-scarletnx.sh <snx>      # ScarletNX at its pin, 
 runtime/win/fetch-zlib.sh <zlib>                        # the two zlibs
 runtime/win/fetch-winsparkle.sh
 sh runtime/win/x64/build-x64.sh runtime <snx> <zlib> out/win-x64 game   # and game-portable
-runtime/win/x64/collect-dlls.sh "out/win-x64-portable/PvZ2 Reflourished x64.exe" out/win/x64-runtime
+runtime/win/x64/collect-dlls.sh "out/win-x64-portable/PvZ2 Thyme x64.exe" out/win/x64-runtime
 ```
 
 `runtime/win/x64/msys2-clang64.txt` pins every CLANG64 package the build uses, dependencies

@@ -7,11 +7,11 @@
 # icon are, and passes them on. The bundling, the icon and the signing all happen there,
 # in that order, so the bundle is sealed exactly once.
 #
-#   GAME_APK   the Reflourished .apk      (default: the one in the workspace)
+#   GAME_APK   the Thyme .apk      (default: the one in the workspace)
 #   GAME_OBB   the expansion file         (default: the main tar in /tmp; "none" for the slim
 #              app, which downloads it on the first launch from OBB_URLS)
 #   OBB_URLS, OBB_SHA256, OBB_SIZE   where the host downloads the expansion file from
-#   OBB_NAME   its name (default: 1.5.0's, main.675.com.ea.game.pvz2_rfl.obb)
+#   OBB_NAME   its name (default: 1.5.0's, main.713.com.ea.game.pvz2_thy.obb)
 #   SIGN_*     identity, provisioning profile, keychain: as for build-ios-app.sh
 set -euo pipefail
 

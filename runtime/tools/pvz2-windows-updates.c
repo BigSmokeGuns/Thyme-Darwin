@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * PvZ2Thyme on Windows: automatic updates (WinSparkle), installed build only.
+ * PvZ2 Thyme on Windows: automatic updates (WinSparkle), installed build only.
  *
  * The feed is the Windows appcast (docs/windows-shipping.md), one item per
  * architecture, each pointing at the same setup program. Every update is
@@ -10,7 +10,7 @@
  * key.
  *
  * WinSparkle keeps its own state (last check, skipped version) in
- * HKCU\Software\bigsmokeguns\PvZ2Thyme\WinSparkle; the installer's
+ * HKCU\Software\bigsmokeguns\PvZ2 Thyme\WinSparkle; the installer's
  * uninstaller removes that key.
  */
 #include <windows.h>
@@ -128,7 +128,7 @@ void pvz2_updates_init(HWND game_window, int automatic)
     wchar_t version[64], build[32];
     MultiByteToWideChar(CP_UTF8, 0, PVZ2_APP_VERSION, -1, version, 64);
     app_build(PVZ2_APP_VERSION, build, 32);
-    win_sparkle_set_app_details(L"bigsmokeguns", L"PvZ2Thyme", version);
+    win_sparkle_set_app_details(L"bigsmokeguns", L"PvZ2 Thyme", version);
     win_sparkle_set_app_build_version(build);
     win_sparkle_set_appcast_url(PVZ2_UPDATE_FEED_URL);
     win_sparkle_set_eddsa_public_key(PVZ2_UPDATE_PUBLIC_KEY);

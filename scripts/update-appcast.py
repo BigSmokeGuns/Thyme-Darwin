@@ -31,7 +31,7 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
-RELEASES = "https://github.com/oenderg/Reflourished-Darwin/releases"
+RELEASES = "https://github.com/BigSmokeGuns/Thyme-Darwin/releases"
 DEFAULT_APPCAST = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sparkle", "appcast.xml"
 )
@@ -64,19 +64,19 @@ def write(args):
         sys.exit("--ed-signature is not an EdDSA signature (sign_update prints it)")
     url = args.url or f"{RELEASES}/download/{args.tag}/{os.path.basename(args.dmg)}"
     page = f"{RELEASES}/tag/{args.tag}"
-    notes = args.notes_html or f"<p>Reflourished-Darwin {html.escape(version)} · PvZ2: Reflourished {html.escape(game)}.</p>"
+    notes = args.notes_html or f"<p>Thyme-Darwin {html.escape(version)} · PvZ2: Thyme {html.escape(game)}.</p>"
     if "]]>" in notes:
         sys.exit("--notes-html cannot contain ]]>")
     description = notes + f'<p><a href="{html.escape(page)}">The release on GitHub</a></p>'
     feed = f"""<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="{SPARKLE}">
   <channel>
-    <title>PvZ2 Reflourished</title>
+    <title>PvZ2 Thyme</title>
     <link>{RELEASES}</link>
-    <description>Updates of PvZ2 Reflourished for the Mac (Reflourished-Darwin)</description>
+    <description>Updates of PvZ2 Thyme for the Mac (Thyme-Darwin)</description>
     <language>en</language>
     <item>
-      <title>Reflourished-Darwin {html.escape(version)} · PvZ2: Reflourished {html.escape(game)}</title>
+      <title>Thyme-Darwin {html.escape(version)} · PvZ2: Thyme {html.escape(game)}</title>
       <pubDate>{email.utils.format_datetime(datetime.datetime.now(datetime.timezone.utc))}</pubDate>
       <link>{html.escape(page)}</link>
       <sparkle:version>{html.escape(build)}</sparkle:version>

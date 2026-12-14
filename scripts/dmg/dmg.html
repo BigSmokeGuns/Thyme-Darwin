@@ -43,7 +43,7 @@
 
   <div class="panel"><div class="frame">
     <div class="head">Install</div>
-    <div class="list"><div class="row">Drag <b>PvZ2 Reflourished</b> to Applications</div></div>
+    <div class="list"><div class="row">Drag <b>PvZ2 Thyme</b> to Applications</div></div>
   </div></div>
 
   <!-- the game's list arrow, centred in the gap between the icons as Finder draws them -->
@@ -71,7 +71,7 @@
   if (location.search.includes('preview')) {
     // Finder puts a label's text centre about 83 points under the icon's centre (128-point icons).
     const st = document.getElementById('stage');
-    for (const [x, img, name] of [[283, 'preview-app.png', 'PvZ2 Reflourished'], [473, 'preview-folder.png', 'Applications']]) {
+    for (const [x, img, name] of [[283, 'preview-app.png', 'PvZ2 Thyme'], [473, 'preview-folder.png', 'Applications']]) {
       st.insertAdjacentHTML('beforeend', `<img class="icon" src="${img}" style="left:${x}px; top:252px"><div class="label" style="left:${x}px; top:${252 + 75}px">${name}</div>`);
     }
   }

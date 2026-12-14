@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * Drives Plants vs. Zombies 2: Reflourished (com.ea.game.pvz2_rfl) the way its
+ * Drives Plants vs. Zombies 2: Thyme (com.ea.game.pvz2_thy) the way its
  * Java shell does.
  *
  * The game is a NativeActivity-less game: a Java Activity builds an

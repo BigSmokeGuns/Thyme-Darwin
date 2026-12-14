@@ -4,7 +4,7 @@
  * ScarletNX's recompiler into one module (kept in a cache folder), then their constructors and JNI_OnLoad run as
  * translated code. The x86-64 counterpart of win-starttest.c.
  *
- *   rfl-x64-starttest.exe <apk> [data dir] [cache dir]
+ *   thy-x64-starttest.exe <apk> [data dir] [cache dir]
  */
 #include <windows.h>
 #include <stdio.h>
@@ -51,8 +51,8 @@ int main(int argc, char **argv)
     if (argc < 2) { fprintf(stderr, "usage: %s <apk> [data dir] [cache dir]\n", argv[0]); return 2; }
     setvbuf(stdout, NULL, _IONBF, 0);
     tl_win_install_crash_handler();
-    tl_set_data_dir(argc > 2 ? argv[2] : "C:/rfl/data");
-    const char *cache = argc > 3 ? argv[3] : "C:/rfl/x64-cache";
+    tl_set_data_dir(argc > 2 ? argv[2] : "C:/thy/data");
+    const char *cache = argc > 3 ? argv[3] : "C:/thy/x64-cache";
     char err[300] = "";
     if (!tl_xmem_open((size_t)1536 << 20, err, sizeof(err))) { tl_log_line("start: no memory region: %s", err); return 1; }
     tl_log_line("start: region at %p", tl_xmem_base());

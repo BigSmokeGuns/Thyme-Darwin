@@ -1,9 +1,9 @@
-PvZ2: Reflourished for Windows: licenses
+PvZ2: Thyme for Windows: licenses
 =========================================
 
-The program itself (PvZ2 Reflourished.exe) is free software under the GNU General
-Public License, version 2 or (at your option) any later version: PvZ2-Reflourished.txt
-here. Its source code is at https://github.com/oenderg/Reflourished-Darwin, the
+The program itself (PvZ2 Thyme.exe) is free software under the GNU General
+Public License, version 2 or (at your option) any later version: PvZ2-Thyme.txt
+here. Its source code is at https://github.com/BigSmokeGuns/Thyme-Darwin, the
 release's tag names the exact version.
 
 It is built with these other works, each under its own license:

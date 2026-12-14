@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * PvZ2Thyme on Windows: the host.
+ * PvZ2 Thyme on Windows: the host.
  *
  * A Win32 window that ANGLE draws into (on Direct3D), the mouse as a finger,
  * the keyboard's shortcuts, and the game's start-up: the same driver as the Mac
@@ -10,10 +10,10 @@
  *   the APK          Game/pvz2.apk next to the program        (TL_PVZ2_APK)
  *   the CDN archive  Game/1.5.0.main.tar next to the program  (TL_PVZ2_MAIN_TAR)
  *   ANGLE            libEGL.dll and libGLESv2.dll next to it  (TL_ANGLE_EGL, TL_ANGLE_GLES)
- *   the data folder  %LOCALAPPDATA%/PvZ2Thyme          (TL_DATA): the OBB,
+ *   the data folder  %LOCALAPPDATA%/PvZ2 Thyme          (TL_DATA): the OBB,
  *                    the CDN archive, the x64 cache and pvz2.log
- *   the saves        %APPDATA%/PvZ2Thyme (its own sdcard layout; TL_DATA)
- *   the game's state %APPDATA%/PvZ2Thyme: settings.ini, config\pvz2-config,
+ *   the saves        %APPDATA%/PvZ2 Thyme (its own sdcard layout; TL_DATA)
+ *   the game's state %APPDATA%/PvZ2 Thyme: settings.ini, config\pvz2-config,
  *                    pvz2-reminders.tsv and nimble-persistence.tsv (TL_DATA)
  *
  * A file named "portable" next to the program puts all three folders in "data"
@@ -86,7 +86,7 @@ int tl_win_obb_ensure(const char *data_dir, const char *exe_dir);
  * same string, so a pinned or Start menu button shows this jump list too. */
 #define PVZ2_APP_USER_MODEL_ID L"io.github.bigsmokeguns.thyme"
 #define PVZ2_REQUEST_WINDOW_CLASS L"PvZ2ThymeRequests"
-#define PVZ2_WINDOW_CLASS L"PvZ2Thyme"
+#define PVZ2_WINDOW_CLASS L"PvZ2 Thyme"
 /* A second start asks the running game to do one of these. */
 #define PVZ2_WM_START_ACTION (WM_APP + 19)
 #define PVZ2_WM_PICK_FILE (WM_APP + 20)
@@ -204,7 +204,7 @@ static DWORD WINAPI launch_game(void *arg)
     atomic_store(&g_driver_ok, ok);
     atomic_store(&g_driver_done, 1);
     tl_log_line("windows: driver startup %s", ok ? "complete" : "FAILED");
-    if (!ok) MessageBoxA(g_hwnd, "PvZ2Thyme could not start. See pvz2.log in the data folder for details.", "PvZ2Thyme", MB_ICONERROR);
+    if (!ok) MessageBoxA(g_hwnd, "PvZ2 Thyme could not start. See pvz2.log in the data folder for details.", "PvZ2 Thyme", MB_ICONERROR);
     return 0;
 }
 
@@ -587,7 +587,7 @@ static void file_picker_show(picker_request *r)
         if (SUCCEEDED(hr)) hr = dialog->lpVtbl->SetOptions(dialog, options | FOS_FORCEFILESYSTEM |
             FOS_NOCHANGEDIR | FOS_PATHMUSTEXIST | (importing ? FOS_FILEMUSTEXIST : FOS_OVERWRITEPROMPT));
         if (SUCCEEDED(hr)) hr = dialog->lpVtbl->SetTitle(dialog,
-            importing ? L"Import into PvZ2Thyme" : L"Export from PvZ2Thyme");
+            importing ? L"Import into PvZ2 Thyme" : L"Export from PvZ2 Thyme");
         if (SUCCEEDED(hr) && !importing) hr = dialog->lpVtbl->SetFileName(dialog, r->suggested);
         if (SUCCEEDED(hr) && r->kind == TL_PVZ2_PICK_IMPORT_ZIP) {
             COMDLG_FILTERSPEC filter = { L"Quests zip (*.zip)", L"*.zip" };
@@ -791,7 +791,7 @@ static unsigned long long instance_key(const char *path)
 static int instance_claim(DWORD wait_ms)
 {
     wchar_t name[64];
-    swprintf(name, 64, L"Local\\PvZ2Thyme-%016llx", g_data_key);
+    swprintf(name, 64, L"Local\\PvZ2 Thyme-%016llx", g_data_key);
     g_instance_mutex = CreateMutexW(NULL, TRUE, name);
     if (!g_instance_mutex) {
         tl_log_line("windows: no instance mutex (%lu); starting anyway", GetLastError());
@@ -1007,7 +1007,7 @@ static int make_request_window(HINSTANCE inst)
     DWORD style = WS_CAPTION | WS_SYSMENU;
     AdjustWindowRectExForDpi(&r, style, FALSE, 0, dpi);
     int w = r.right - r.left, h = r.bottom - r.top;
-    g_request_window = CreateWindowExW(0, wc.lpszClassName, L"PvZ2Thyme", style,
+    g_request_window = CreateWindowExW(0, wc.lpszClassName, L"PvZ2 Thyme", style,
                                       (GetSystemMetrics(SM_CXSCREEN) - w) / 2,
                                       (GetSystemMetrics(SM_CYSCREEN) - h) / 2,
                                       w, h, NULL, NULL, inst, NULL);
@@ -3558,7 +3558,7 @@ static HWND make_window(HINSTANCE inst)
         MONITORINFO mi = { .cbSize = sizeof(mi) };
         if (GetMonitorInfoW(mon, &mi)) {
             g_fullscreen = 1;
-            parent = CreateWindowExW(0, wc.lpszClassName, L"PvZ2Thyme", WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN,
+            parent = CreateWindowExW(0, wc.lpszClassName, L"PvZ2 Thyme", WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN,
                                      mi.rcMonitor.left, mi.rcMonitor.top,
                                      mi.rcMonitor.right - mi.rcMonitor.left,
                                      mi.rcMonitor.bottom - mi.rcMonitor.top,
@@ -3568,7 +3568,7 @@ static HWND make_window(HINSTANCE inst)
         }
     }
     g_fullscreen = 0;
-    parent = CreateWindowExW(0, wc.lpszClassName, L"PvZ2Thyme", WINDOW_STYLE,
+    parent = CreateWindowExW(0, wc.lpszClassName, L"PvZ2 Thyme", WINDOW_STYLE,
                              wr.left, wr.top, wr.right - wr.left, wr.bottom - wr.top,
                              NULL, NULL, inst, NULL);
     if (parent) { g_hwnd = parent; startup_layout_from_window(); make_view(inst); make_badge_window(inst); }
@@ -3871,7 +3871,7 @@ static void show_progress_window(HINSTANCE inst)
     g_progress_bootstrap = 0.0;
     g_progress_estimate = 0.0;
     g_progress_have_estimate = 0;
-    HWND hwnd = CreateWindowExW(WS_EX_DLGMODALFRAME, L"PvZ2ThymePrepare", L"PvZ2Thyme",
+    HWND hwnd = CreateWindowExW(WS_EX_DLGMODALFRAME, L"PvZ2ThymePrepare", L"PvZ2 Thyme",
                                 WS_CAPTION | WS_SYSMENU, x, y, w, h, g_hwnd, NULL, inst, NULL);
     if (!hwnd) return;
     pvz2_window_app_id(hwnd);
@@ -4054,8 +4054,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
         char roaming[MAX_PATH] = ".", local[MAX_PATH] = ".";
         if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_APPDATA, NULL, 0, roaming))) slashes(roaming);
         if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, local))) slashes(local);
-        join(g_saves, sizeof(g_saves), roaming, "PvZ2Thyme");
-        join(g_data, sizeof(g_data), local, "PvZ2Thyme");
+        join(g_saves, sizeof(g_saves), roaming, "PvZ2 Thyme");
+        join(g_data, sizeof(g_data), local, "PvZ2 Thyme");
     }
     /* Absolute paths, so the mutex, the jump list's --data and a second start
      * all name the same folder. */
@@ -4087,7 +4087,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
         set_app_id();
         if (!instance_send(start_action))
             MessageBoxW(NULL, L"This copy is already starting, but has not answered yet.\nPlease try its taskbar action again in a moment.",
-                        L"PvZ2Thyme", MB_OK | MB_ICONINFORMATION);
+                        L"PvZ2 Thyme", MB_OK | MB_ICONINFORMATION);
         return 0;
     }
     {
@@ -4115,7 +4115,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
      * an empty "sdcard" folder beside the program. */
     if (SetCurrentDirectoryA(g_data)) tl_log_line("windows: the current folder is the data folder");
     tl_log_line("windows: %s mode", mode);
-    tl_log_line("windows: PvZ2Thyme %s, %s", PVZ2_APP_VERSION,
+    tl_log_line("windows: PvZ2 Thyme %s, %s", PVZ2_APP_VERSION,
                 pvz2_updates_built_in() ? "the installed build (with WinSparkle)" : "the portable build (no updater)");
     log_device();
     tl_log_line("windows: settings file %s", g_settings_path);
@@ -4189,14 +4189,14 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
     char err[200] = "";
     if (!tl_xmem_open((size_t)2048 << 20, err, sizeof(err))) {
         tl_log_line("windows: no executable memory: %s", err);
-        MessageBoxA(NULL, err, "PvZ2Thyme", MB_ICONERROR);
+        MessageBoxA(NULL, err, "PvZ2 Thyme", MB_ICONERROR);
         return 1;
     }
 #if defined(__x86_64__)
     /* x86-64: the stub page the translated code reaches the host through (husk-tl-x64.c) */
     if (!tl_x64_open(err, sizeof(err))) {
         tl_log_line("windows: %s", err);
-        MessageBoxA(NULL, err, "PvZ2Thyme", MB_ICONERROR);
+        MessageBoxA(NULL, err, "PvZ2 Thyme", MB_ICONERROR);
         return 1;
     }
 #endif

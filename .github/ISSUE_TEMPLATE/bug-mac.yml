@@ -42,7 +42,7 @@ body:
       description: |
         The most useful part of a report. In the game, Settings > About > Log > Show in Finder, then upload pvz2.log.
         If the game crashed or you opened it again since, upload pvz2.previous.log instead.
-        If the game does not open: Finder > Go > Go to Folder, then ~/Library/Application Support/PvZ2 Reflourished
+        If the game does not open: Finder > Go > Go to Folder, then ~/Library/Application Support/PvZ2 Thyme
   - type: upload
     id: save
     attributes:

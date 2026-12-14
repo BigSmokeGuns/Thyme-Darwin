@@ -73,9 +73,9 @@ done <<< "$changed"
     fail "these files changed since run $run ($sha) and may change what is built, so its files can't be published as this commit's. Run a new test build."$'\n'"$blocked"
 
 . scripts/app-version.sh
-prefix="PvZ2-Reflourished-$GAME_VERSION-Darwin-$APP_VERSION"
+prefix="PvZ2-Thyme-$GAME_VERSION-Darwin-$APP_VERSION"
 files="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" \
-    --jq '.artifacts[] | select(.name | test("^PvZ2-Reflourished-.*-(iOS(-Full)?[.]ipa|Mac(-Full)?[.]dmg|Windows-(Setup[.]exe|x64[.]zip|ARM64[.]zip))$")) | "\(.expired)\t\(.name)"')"
+    --jq '.artifacts[] | select(.name | test("^PvZ2-Thyme-.*-(iOS(-Full)?[.]ipa|Mac(-Full)?[.]dmg|Windows-(Setup[.]exe|x64[.]zip|ARM64[.]zip))$")) | "\(.expired)\t\(.name)"')"
 [ -n "$files" ] || fail "run $run has no release files."
 while IFS=$'\t' read -r expired name; do
     case "$name" in "$prefix"-*) ;; *) fail "run $run's $name is not version $APP_VERSION's ($prefix)." ;; esac

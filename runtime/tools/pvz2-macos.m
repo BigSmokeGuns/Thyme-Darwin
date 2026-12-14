@@ -9,10 +9,10 @@
  * difference between this and the translating host in pvz2-window.m.
  *
  * Built by tools/regress/build-macos-app.sh into
- *     build/pvz2-macos/PvZ2Thyme.app
+ *     build/pvz2-macos/PvZ2 Thyme.app
  *
  * Everything it reads is in the bundle:
- *     Contents/MacOS/PvZ2Thyme   this program
+ *     Contents/MacOS/PvZ2 Thyme   this program
  *     Contents/Frameworks/*.dylib        the converted guest libraries (and their
  *                                        .facts files, which carry the symbol map)
  *     Contents/Frameworks/libEGL.dylib   ANGLE: the EGL the driver needs on a Mac
@@ -20,7 +20,7 @@
  *     Contents/Game/obb/*.obb             the game's expansion file (its assets)
  *     Contents/Game/1.5.0.main.tar        the mod's CDN archive
  *
- * The writable state is in ~/Library/Application Support/PvZ2Thyme (the guest's
+ * The writable state is in ~/Library/Application Support/PvZ2 Thyme (the guest's
  * own files under sdcard/, its saves under No_Backup/, its settings under config/),
  * and the log is next to it.
  */
@@ -362,7 +362,7 @@ static NSString *support_dir(void)
     /* PVZ2DataFolder: a test build's own folder (an update test's relaunched app has
      * no environment to point it elsewhere) */
     NSString *name = NSBundle.mainBundle.infoDictionary[@"PVZ2DataFolder"];
-    return [base stringByAppendingPathComponent:name.length ? name : @"PvZ2Thyme"];
+    return [base stringByAppendingPathComponent:name.length ? name : @"PvZ2 Thyme"];
 }
 
 static void mkdirs(NSString *path)
@@ -407,7 +407,7 @@ static NSDictionary *obb_info(void)
                    filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"length > 0"]];
     NSString *sha = plist[@"PVZ2ObbSHA256"];
     NSNumber *size = plist[@"PVZ2ObbSize"];
-    NSString *name = plist[@"PVZ2ObbName"] ?: @"main.675.com.ea.game.pvz2_rfl.obb";
+    NSString *name = plist[@"PVZ2ObbName"] ?: @"main.713.com.ea.game.pvz2_thy.obb";
     if (![urls isKindOfClass:NSArray.class] || !urls.count || !sha.length || size.longLongValue <= 0) return nil;
     return @{ @"urls": urls, @"sha": sha.lowercaseString, @"size": size, @"name": name };
 }
@@ -527,7 +527,7 @@ static void adopt_bundled_obb(void)
     _window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 460, 170)
                                           styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
                                             backing:NSBackingStoreBuffered defer:NO];
-    _window.title = @"PvZ2Thyme";
+    _window.title = @"PvZ2 Thyme";
     _window.releasedWhenClosed = NO;
     _window.delegate = self;
     _title = [NSTextField labelWithString:@"Downloading the game's data"];
@@ -803,7 +803,7 @@ static void *launch_game(void *unused)
         tl_log_line("macos: driver startup %s", ok ? "complete" : "FAILED");
         if (!ok) dispatch_async(dispatch_get_main_queue(), ^{
             NSAlert *alert = [NSAlert new];
-            alert.messageText = @"PvZ2Thyme could not start";
+            alert.messageText = @"PvZ2 Thyme could not start";
             alert.informativeText = @"See the runtime log (pvz2.log, in Application Support) for details.";
             [alert runModal];
         });
@@ -1908,7 +1908,7 @@ static CGFloat g_prefs_bottom = 0;    /* where the content ends */
         window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 460, height)
             styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
             backing:NSBackingStoreBuffered defer:NO];
-        window.title = @"PvZ2Thyme Preferences";
+        window.title = @"PvZ2 Thyme Preferences";
         window.releasedWhenClosed = NO;
         window.contentView = scroll;
     }
@@ -2709,7 +2709,7 @@ static void cursor_load_art(void)
 {
     if (g_cursor_art || g_cursor_art_loading) return;
     g_cursor_art_loading = true;
-    NSString *name = obb_info()[@"name"] ?: @"main.675.com.ea.game.pvz2_rfl.obb";
+    NSString *name = obb_info()[@"name"] ?: @"main.713.com.ea.game.pvz2_thy.obb";
     NSString *path = [obb_dir() stringByAppendingPathComponent:name];
     if (![NSFileManager.defaultManager fileExistsAtPath:path])
         path = [bundle_dir(@"Game/obb") stringByAppendingPathComponent:name];
@@ -3299,7 +3299,7 @@ static void start_updater(void)
     self.window = [[NSWindow alloc] initWithContentRect:frame
         styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
         backing:NSBackingStoreBuffered defer:NO];
-    self.window.title = @"PvZ2Thyme";
+    self.window.title = @"PvZ2 Thyme";
     self.window.delegate = self;
     self.window.releasedWhenClosed = NO;
     /* The smallest window. In the letterbox mode the game keeps its own shape,
@@ -3638,7 +3638,7 @@ static void start_updater(void)
     [self showGameWindow:nil];
     return NO;
 }
-/* Window > PvZ2Thyme (Cmd-0): the game's window, closed or not. */
+/* Window > PvZ2 Thyme (Cmd-0): the game's window, closed or not. */
 - (void)showGameWindow:(id)sender
 {
     (void)sender;
@@ -3707,7 +3707,7 @@ static void start_updater(void)
  * not a document, and the macOS way for a one-window app is to quit with it.
  * The setting "When the window is closed: keep the game paused" keeps the game
  * instead: the window goes away, the game pauses the way it does when the app
- * is hidden, and the Dock icon (or Window > PvZ2Thyme) brings it back
+ * is hidden, and the Dock icon (or Window > PvZ2 Thyme) brings it back
  * where it was. */
 - (void)windowWillEnterFullScreen:(NSNotification *)n { (void)n; g_fs_moving = true; }
 - (void)windowWillExitFullScreen:(NSNotification *)n { (void)n; g_fs_moving = true; }
@@ -3726,7 +3726,7 @@ static void start_updater(void)
     [self askToQuit:nil];
     return NO;
 }
-/* Quit Reflourished (Cmd-Q) and the window's close button when it quits: the
+/* Quit Thyme (Cmd-Q) and the window's close button when it quits: the
  * player is asked first, so a slip of the hand does not end a level. The
  * setting "Ask before quitting" turns it off, and so does the alert's own
  * "Don't ask again". A quit from outside the app -- the Dock's menu, a
@@ -3739,7 +3739,7 @@ static void start_updater(void)
     if (asking) return;
     asking = true;
     NSAlert *alert = [NSAlert new];
-    alert.messageText = @"Quit PvZ2Thyme?";
+    alert.messageText = @"Quit PvZ2 Thyme?";
     alert.informativeText = @"The game saves before it quits.";
     [alert addButtonWithTitle:@"Quit"];
     [alert addButtonWithTitle:@"Cancel"];
@@ -3874,12 +3874,12 @@ int main(int argc, char **argv)
         }
         [appMenu addItemWithTitle:@"Settings…" action:@selector(showPreferences:) keyEquivalent:@","];
         [appMenu addItem:[NSMenuItem separatorItem]];
-        [appMenu addItemWithTitle:@"Hide PvZ2Thyme" action:@selector(hide:) keyEquivalent:@"h"];
+        [appMenu addItemWithTitle:@"Hide PvZ2 Thyme" action:@selector(hide:) keyEquivalent:@"h"];
         [[appMenu addItemWithTitle:@"Hide Others" action:@selector(hideOtherApplications:) keyEquivalent:@"h"]
             setKeyEquivalentModifierMask:NSEventModifierFlagCommand | NSEventModifierFlagOption];
         [appMenu addItemWithTitle:@"Show All" action:@selector(unhideAllApplications:) keyEquivalent:@""];
         [appMenu addItem:[NSMenuItem separatorItem]];
-        [appMenu addItemWithTitle:@"Quit PvZ2Thyme" action:@selector(askToQuit:) keyEquivalent:@"q"];
+        [appMenu addItemWithTitle:@"Quit PvZ2 Thyme" action:@selector(askToQuit:) keyEquivalent:@"q"];
         item.submenu = appMenu;
         NSMenuItem *fileItem = [NSMenuItem new]; [menu addItem:fileItem];
         NSMenu *fileMenu = [[NSMenu alloc] initWithTitle:@"File"];
@@ -3890,7 +3890,7 @@ int main(int argc, char **argv)
         [windowMenu addItemWithTitle:@"Minimize" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
         [windowMenu addItemWithTitle:@"Zoom" action:@selector(performZoom:) keyEquivalent:@""];
         [windowMenu addItem:[NSMenuItem separatorItem]];
-        [windowMenu addItemWithTitle:@"PvZ2Thyme" action:@selector(showGameWindow:) keyEquivalent:@"0"];
+        [windowMenu addItemWithTitle:@"PvZ2 Thyme" action:@selector(showGameWindow:) keyEquivalent:@"0"];
         [windowMenu addItem:[NSMenuItem separatorItem]];
         [windowMenu addItemWithTitle:@"Bring All to Front" action:@selector(arrangeInFront:) keyEquivalent:@""];
         windowItem.submenu = windowMenu;

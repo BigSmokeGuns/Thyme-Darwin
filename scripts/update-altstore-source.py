@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add a release of PvZ2 Reflourished to the AltStore / SideStore source.
+"""Add a release of PvZ2 Thyme to the AltStore / SideStore source.
 
   scripts/update-altstore-source.py <ipa> --tag <release-tag> [--changelog <text>]
   scripts/update-altstore-source.py --check
@@ -24,7 +24,7 @@ import re
 import sys
 import zipfile
 
-RELEASES = "https://github.com/oenderg/Reflourished-Darwin/releases/download"
+RELEASES = "https://github.com/BigSmokeGuns/Thyme-Darwin/releases/download"
 DEFAULT_SOURCE = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "altstore", "source.json"
 )
@@ -52,7 +52,7 @@ def add_version(source, ipa, tag, changelog):
         sys.exit("error: the IPA's Info.plist has no CFBundleIdentifier")
 
     if not changelog:
-        changelog = (f"Reflourished-Darwin {version} · PvZ2: Reflourished "
+        changelog = (f"Thyme-Darwin {version} · PvZ2: Thyme "
                      f"{info.get('PVZ2GameVersion', '?')}")
 
     new = {

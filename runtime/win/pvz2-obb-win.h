@@ -13,7 +13,7 @@
 #ifndef PVZ2_OBB_WIN_H
 #define PVZ2_OBB_WIN_H
 
-#define PVZ2_OBB_NAME "main.675.com.ea.game.pvz2_rfl.obb"
+#define PVZ2_OBB_NAME "main.713.com.ea.game.pvz2_thy.obb"
 #define PVZ2_OBB_SIZE 1435484160LL
 #define PVZ2_OBB_SHA256 "8c667aa02852071983f63c96f8756cc41ad788c445f672fb562e4098eb53839e"
 #define PVZ2_OBB_URL "https://rsb.ducnguyen.org/download/live/1794647945/full"

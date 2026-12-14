@@ -66,13 +66,13 @@ def issue(game, changed, lib, obb):
     if any(name.startswith("OBB") for name, _, _ in changed):
         kinds.append("OBB data")
     title = f"Game update: {' and '.join(kinds)} changed (pin {game['version']})"
-    body = f"The live feeds differ from the Reflourished {game['version']} pin.\n\n"
+    body = f"The live feeds differ from the Thyme {game['version']} pin.\n\n"
     body += "| Field | Pinned | Live |\n| --- | --- | --- |\n"
     for name, old, new in changed:
         body += f"| {name} | `{old}` | `{new}` |\n"
     body += (f"\nLibrary metadata: {LIB_URL} (timestamp {lib['timestamp']}).\n"
              f"OBB metadata: {OBB_URL} (time {obb['time']}).\n\n"
-             "Follow [Supporting a new Reflourished version](../blob/HEAD/docs/NEW-GAME-VERSION.md):\n\n"
+             "Follow [Supporting a new Thyme version](../blob/HEAD/docs/NEW-GAME-VERSION.md):\n\n"
              "1. Compare all four APK library hashes with `libs_sha256` to see what changed.\n"
              "2. Update the game data pin, including OBB links, size and hash. For a library update, "
              "update `mod_lib` and `libs_sha256` and keep the library in the build-inputs draft release. "

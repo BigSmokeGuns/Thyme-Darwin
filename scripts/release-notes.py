@@ -221,7 +221,7 @@ def main():
     p.add_argument("--version", required=True)
     p.add_argument("--tag")
     p.add_argument("--since", help="the previous release's tag or commit (default: the newest tag before --tag)")
-    p.add_argument("--repo", default="oenderg/Reflourished-Darwin")
+    p.add_argument("--repo", default="BigSmokeGuns/Thyme-Darwin")
     p.add_argument("--whats-new", action="store_true")
     p.add_argument("--format", choices=["md", "text", "html"], default="md")
     p.add_argument("--updates", action="store_true", help="print the apps the release updates")

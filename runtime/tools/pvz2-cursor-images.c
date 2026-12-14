@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * PvZ2Thyme's preview art, read from the player's OBB.
+ * PvZ2 Thyme's preview art, read from the player's OBB.
  *
  * The OBB is the same 1bsr file the game and the Mac build read. The manifest
  * group holds an RTON stream naming each group and resource with its atlas
@@ -669,7 +669,7 @@ int pvz2_cursor_images_load(const char *obb_path, pvz2_cursor_images *out,
     uint64_t file_size = (uint64_t)file_end;
     header = read_at(f, 0, 0x70, file_size);
     if (!header || memcmp(header, "1bsr", 4) != 0) {
-        set_why(why, whyn, "not a PvZ2Thyme OBB (1bsr missing)");
+        set_why(why, whyn, "not a PvZ2 Thyme OBB (1bsr missing)");
         goto done;
     }
     uint32_t count = u32(header + 0x28), offset = u32(header + 0x2c);

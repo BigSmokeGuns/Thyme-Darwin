@@ -45,7 +45,6 @@
 #include "husk-tl-pvz2.h"
 #include "husk-tl-xmem.h"
 #include "pvz2-cursor-images.h"
-#include "pvz2-discord.h"
 #include "pvz2-keys.h"
 #include "pvz2-windows-settings.h"
 #include "pvz2-windows-darkmode.h"
@@ -670,10 +669,11 @@ static void settings_applied(void *user, const pvz2_settings *s)
     g_settings = *s;
     g_show_keys = s->show_level_keys;
     tl_pvz2_set_plant_on_press(s->plant_on_press);
-    tl_discord_set_enabled(s->discord_presence);
     g_show_cursor_plant = s->show_cursor_plant;
     g_cross_brightness = s->cursor_cross_brightness;
     pvz2_updates_set_automatic(s->automatic_updates);
+    /* Anti-aliasing strength: the supersampling percent the layout uses. */
+    g_render_scale = s->render_scale;
     view_layout();
     badges_apply_setting();
     pointer_apply_setting();
@@ -777,37 +777,6 @@ static void parse_start_args(int *action, char *data, size_t n)
         }
     }
     LocalFree(argv);
-}
-
-/* A test can point Rich Presence at its own Discord application without
- * changing the constant in pvz2-discord.h: a launch argument, or the same
- * environment variable the Mac host reads. */
-static const char *discord_app_id_override(char *buf, size_t n)
-{
-    const char *env = getenv("TL_DISCORD_APP_ID");
-    if (env && *env) { snprintf(buf, n, "%s", env); return buf; }
-    int argc = 0;
-    LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (!argv) return "";
-    const wchar_t *prefix = L"--discord-app-id=";
-    size_t plen = wcslen(prefix);
-    for (int i = 1; i < argc; i++) {
-        if (!wcsncmp(argv[i], prefix, plen)) {
-            WideCharToMultiByte(CP_ACP, 0, argv[i] + plen, -1, buf, (int)n, NULL, NULL);
-            LocalFree(argv);
-            return buf;
-        }
-    }
-    LocalFree(argv);
-    return "";
-}
-
-static unsigned long long unix_ms_now(void)
-{
-    FILETIME ft;
-    GetSystemTimeAsFileTime(&ft);
-    unsigned long long ticks = ((unsigned long long)ft.dwHighDateTime << 32) | ft.dwLowDateTime;
-    return ticks / 10000 - 11644473600000ULL;
 }
 
 /* FNV-1a of the lowercased absolute data folder. The mutex is Local, so two
@@ -1193,14 +1162,16 @@ static void view_layout(void)
         sh = DESIGN_H;
         sw = (int)((double)vw * (double)sh / (double)vh + 0.5);
     } else {
-        /* Supersampling (see RENDER_BUDGET_PX): a multiple of the picture, which
-         * ANGLE keeps as the backbuffer and DXGI averages into the window. */
+        /* Supersampling (see RENDER_BUDGET_PX): a multiple of the picture. The
+         * game draws at that size and the EGL layer box-filters it down to the
+         * window with 16 GPU taps -- the anti-aliasing the settings call 强度.
+         * Auto takes the largest percent the pixel budget allows, continuously
+         * (at 1080p that is 142%: 2732×1536, the design height). */
         int pct = g_render_scale;
         if (pct <= 0) {
-            pct = 100;
-            while (pct < 200 && (double)vw * (double)vh * (double)(pct + 25) * (double)(pct + 25) / 10000.0 <=
-                                    (double)RENDER_BUDGET_PX)
-                pct += 25;
+            double room = (double)RENDER_BUDGET_PX / ((double)vw * (double)vh);
+            pct = room > 1.0 ? (int)(100.0 * sqrt(room)) : 100;
+            if (pct > 300) pct = 300;
         }
         if (pct > 100) {
             sh = (int)((double)vh * (double)pct / 100.0 + 0.5);
@@ -4264,13 +4235,6 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
     g_show_keys = g_settings.show_level_keys;
     g_show_cursor_plant = g_settings.show_cursor_plant;
     g_cross_brightness = g_settings.cursor_cross_brightness;
-    /* The presence worker owns its socket and its own thread: the game's
-     * thread never sees a connect, a read or a write. */
-    {
-        char id[32];
-        tl_discord_start(unix_ms_now(), discord_app_id_override(id, sizeof(id)),
-                         g_settings.discord_presence, tl_log_line);
-    }
 
     snprintf(g_apk, sizeof(g_apk), "%s", env_or("TL_PVZ2_APK", "")); 
     if (!g_apk[0]) { char p[MAX_PATH + 32]; join(p, sizeof(p), g_exe_dir, "Game/pvz2.apk"); snprintf(g_apk, sizeof(g_apk), "%s", p); }
@@ -4413,7 +4377,6 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
         DispatchMessageW(&m);
     }
     tl_log_line("windows: the window is closed");
-    tl_discord_stop();
     g_pointer_timer_wanted = 0;
     pointer_timer_stop();
     pvz2_updates_shutdown();

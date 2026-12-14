@@ -50,7 +50,7 @@ void pvz2_settings_defaults(pvz2_settings *s)
     s->show_cursor_plant = 1;
     s->cursor_cross_brightness = 45;
     s->automatic_updates = 1;
-    s->discord_presence = 1;
+    s->render_scale = 0;
 }
 
 /* A value that is missing from the file is the default; a value that is there
@@ -110,7 +110,8 @@ void pvz2_settings_load(const char *path, pvz2_settings *s)
     s->show_level_keys = ini_int(path, "keys", "showLevelKeys", d.show_level_keys);
     s->plant_on_press = ini_int(path, "keys", "plantOnPress", d.plant_on_press) == 1;
     s->automatic_updates = ini_int(path, "updates", "automaticChecks", d.automatic_updates) != 0;
-    s->discord_presence = ini_int(path, "discord", "enabled", d.discord_presence) != 0;
+    s->render_scale = ini_int(path, "display", "renderScale", d.render_scale);
+    if (s->render_scale < 50 || s->render_scale > 300) s->render_scale = 0;
     s->show_cursor_plant = ini_int(path, "pointer", "showCursorPlant", d.show_cursor_plant) != 0;
     s->cursor_cross_brightness = ini_int(path, "pointer", "crossBrightness", d.cursor_cross_brightness);
     if (s->cursor_cross_brightness < 0) s->cursor_cross_brightness = 0;
@@ -149,7 +150,11 @@ int pvz2_settings_save(const char *path, const pvz2_settings *s)
     WritePrivateProfileStringA("keys", "showLevelKeys", s->show_level_keys ? "1" : "0", path);
     WritePrivateProfileStringA("keys", "plantOnPress", s->plant_on_press ? "1" : "0", path);
     WritePrivateProfileStringA("updates", "automaticChecks", s->automatic_updates ? "1" : "0", path);
-    WritePrivateProfileStringA("discord", "enabled", s->discord_presence ? "1" : "0", path);
+    {
+        char pct[16];
+        snprintf(pct, sizeof(pct), "%d", s->render_scale);
+        WritePrivateProfileStringA("display", "renderScale", pct, path);
+    }
     WritePrivateProfileStringA("pointer", "showCursorPlant", s->show_cursor_plant ? "1" : "0", path);
     {
         char pct[16];
@@ -277,9 +282,10 @@ const char *pvz2_settings_key_owner(const pvz2_settings *s, const char *name)
 #define ID_AUTOMATIC_UPDATES 216
 #define ID_CHECK_NOW     217
 #define ID_LAST_CHECK    218
-#define ID_DISCORD_PRESENCE 220
-#define ID_DISCORD_GROUP 221
-#define ID_DISCORD_FOOTER 222
+#define ID_AA_GROUP      228
+#define ID_AA_LABEL      229
+#define ID_AA_COMBO      230
+#define ID_AA_FOOTER     231
 #define ID_SIZE_LABEL    223
 #define ID_SIZE_COMBO    224
 #define ID_SIZE_W        225
@@ -346,7 +352,7 @@ typedef struct { HWND h; int x, y, w, ht, rule, cap; } item;
 static item g_items[PAGE_COUNT][ITEM_MAX];
 static int g_item_count[PAGE_COUNT];
 #define MIN_CLIENT_W 560   /* the client size the window opens at, in 96-dpi units */
-#define MIN_CLIENT_H 530
+#define MIN_CLIENT_H 540
 #define PAGE_BASE_W  500   /* the width of a group box at that size */
 /* A normal resizable frame: edges and corners, no maximize button. */
 #ifndef SWP_STATECHANGED
@@ -639,9 +645,10 @@ static void general_vertical(HWND p, int dw)
     if ((it = item_of(GENERAL, ID_START_FULL))) it->y = bottom + 20;
     if ((it = item_of(GENERAL, ID_CONFIRM_QUIT))) it->y = bottom + 62;
     if ((it = item_of(GENERAL, ID_QUIT_FOOTER))) it->y = bottom + 98;
-    if ((it = item_of(GENERAL, ID_DISCORD_GROUP))) it->y = bottom + 168;
-    if ((it = item_of(GENERAL, ID_DISCORD_PRESENCE))) it->y = bottom + 190;
-    if ((it = item_of(GENERAL, ID_DISCORD_FOOTER))) it->y = bottom + 214;
+    if ((it = item_of(GENERAL, ID_AA_GROUP))) it->y = bottom + 168;
+    if ((it = item_of(GENERAL, ID_AA_LABEL))) it->y = bottom + 192;
+    if ((it = item_of(GENERAL, ID_AA_COMBO))) it->y = bottom + 188;
+    if ((it = item_of(GENERAL, ID_AA_FOOTER))) it->y = bottom + 222;
 }
 
 /* The locked window sizes the list offers: 0x0 is "any size", the rest are
@@ -744,12 +751,21 @@ static void build_general_page(HWND p)
               0, 24, 354, 460, 58, ID_QUIT_FOOTER, W_FULL, 220);
     /* Last on General, as on the Mac; general_vertical places it under the
      * quit footer. */
-    add_ruled(p, L"BUTTON", L"Discord", BS_GROUPBOX, 10, 424, 500, 82, ID_DISCORD_GROUP, W_FULL, 0);
-    HWND discord = add(p, L"BUTTON", L"在 Discord 上显示我的活动", BS_AUTOCHECKBOX,
-                       24, 446, 440, 22, ID_DISCORD_PRESENCE);
-    SendMessageW(discord, BM_SETCHECK, g_pending.discord_presence ? BST_CHECKED : BST_UNCHECKED, 0);
-    add_ruled(p, L"STATIC", L"游戏运行时，Discord 会把它显示为你的活动，附带启动时长和游戏链接。关闭后立即清除活动；默认开启。iPhone 和 iPad 不发送任何信息。",
-              0, 24, 470, 460, 32, ID_DISCORD_FOOTER, W_FULL, 220);
+    add_ruled(p, L"BUTTON", L"画质", BS_GROUPBOX, 10, 424, 500, 88, ID_AA_GROUP, W_FULL, 0);
+    add(p, L"STATIC", L"抗锯齿强度", 0, 24, 450, 140, 22, ID_AA_LABEL);
+    HWND aa = add(p, WC_COMBOBOXW, L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP,
+                  180, 446, 220, 240, ID_AA_COMBO);
+    const wchar_t *aa_names[] = {
+        L"自动（推荐）", L"关闭（100%）", L"125%", L"150%", L"200%", L"250%", L"300%"
+    };
+    static const int aa_values[] = { 0, 100, 125, 150, 200, 250, 300 };
+    for (int i = 0; i < 7; i++) {
+        SendMessageW(aa, CB_ADDSTRING, 0, (LPARAM)aa_names[i]);
+        if (aa_values[i] == g_pending.render_scale) SendMessageW(aa, CB_SETCURSEL, i, 0);
+    }
+    if (SendMessageW(aa, CB_GETCURSEL, 0, 0) < 0) SendMessageW(aa, CB_SETCURSEL, 0, 0);
+    add_ruled(p, L"STATIC", L"抗锯齿（超采样）让游戏以更高分辨率绘制、再平滑缩回窗口，数值越高画面越平滑、字体越清晰，也越吃显卡。100% 是不缩放；「自动」按显卡预算取最大。改动立即生效。",
+              0, 24, 476, 460, 32, ID_AA_FOOTER, W_FULL, 220);
     mode_refresh(p);
 }
 
@@ -1086,8 +1102,12 @@ static LRESULT CALLBACK settings_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         case ID_AUTOMATIC_UPDATES:
             g_pending.automatic_updates = (int)SendMessageW((HWND)lp, BM_GETCHECK, 0, 0) == BST_CHECKED;
             return 0;
-        case ID_DISCORD_PRESENCE:
-            g_pending.discord_presence = (int)SendMessageW((HWND)lp, BM_GETCHECK, 0, 0) == BST_CHECKED;
+        case ID_AA_COMBO:
+            if (HIWORD(wp) == CBN_SELCHANGE) {
+                static const int aa_values[] = { 0, 100, 125, 150, 200, 250, 300 };
+                int i = (int)SendMessageW((HWND)lp, CB_GETCURSEL, 0, 0);
+                if (i >= 0 && i < 7) g_pending.render_scale = aa_values[i];
+            }
             return 0;
         case ID_CHECK_NOW:
             /* WinSparkle's own window reports through the callbacks; the page

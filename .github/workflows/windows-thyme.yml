@@ -25,6 +25,10 @@ on:
         description: "Skip the smoke test"
         type: boolean
         default: false
+      platforms:
+        description: 'Platforms the release waits for ("windows ios", or "windows" for a Windows-only version)'
+        type: string
+        default: "windows ios"
 
 # A second dispatch while one is still waiting cancels the first: the wait for a macOS
 # runner is longer than the build itself, so a stale queued run costs the next one its turn.
@@ -257,6 +261,7 @@ jobs:
       - name: The release
         env:
           GH_TOKEN: ${{ github.token }}
+          PLATFORMS: ${{ inputs.platforms }}
         run: |
           set -euo pipefail
           zip="$(find release -type f -name '*.zip' | head -1)"

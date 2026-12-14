@@ -26,7 +26,7 @@ export GAME_APK GAME_OBB
 if [ -z "${ICON_PNG:-}" ]; then
     icon_dir="$OUT/icon"
     rm -rf "$icon_dir"; mkdir -p "$icon_dir"
-    echo "==> taking Reflourished's icon out of the apk"
+    echo "==> taking the game's icon out of the apk"
     ICON_PNG="$icon_dir/icon.png"
     bash "$R/../scripts/app-icon.sh" "$GAME_APK" "$ICON_PNG"
 fi

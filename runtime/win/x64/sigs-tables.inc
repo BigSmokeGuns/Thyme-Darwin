@@ -762,3 +762,17 @@
 { "wmemset", "llIl" },
 { "write", "lill" },
 { "zlibVersion", "l" },
+
+/* Kept by hand until gen-sigs.py runs again with the mingw sysroot (runtime/win/x64/gen-all.sh):
+ * the FORTIFY copies and the older log call that Thyme's build imports, added to the Windows shim
+ * after this table was generated. Each line is what the generator would make of the same function. */
+{ "__memcpy_chk", "lllll" },
+{ "__memset_chk", "lilll" },
+{ "__strcpy_chk", "llll" },
+{ "__strncpy_chk", "lllll" },
+{ "__strcat_chk", "llll" },
+{ "__stpcpy_chk", "llll" },
+{ "__vsprintf_chk", "ililll" },
+{ "__android_log_vprint", "illll" },
+{ "atoll", "ll" },
+{ "difftime", "dll" },

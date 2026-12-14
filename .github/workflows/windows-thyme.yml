@@ -39,7 +39,7 @@ permissions:
 jobs:
   x64:
     name: x86-64 program
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
       TL_WIN_TOOLCHAIN: ${{ github.workspace }}/out/win-toolchain
@@ -50,7 +50,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: out/win-toolchain
-          key: win-arm64-toolchain-${{ hashFiles('runtime/win/setup-toolchain.sh', 'runtime/win/fetch-zlib.sh') }}
+          key: win-arm64-toolchain-${{ runner.os }}-${{ hashFiles('runtime/win/setup-toolchain.sh', 'runtime/win/fetch-zlib.sh') }}
 
       - name: Toolchain
         run: runtime/win/setup-toolchain.sh
@@ -58,11 +58,24 @@ jobs:
       - name: Build tools
         run: |
           set -euo pipefail
-          for tool in cmake ninja zstd; do command -v "$tool" >/dev/null || brew install "$tool"; done
+          missing=""
+          for tool in cmake ninja zstd; do command -v "$tool" >/dev/null || missing="$missing $tool"; done
+          if [ -n "$missing" ]; then
+            sudo apt-get update -qq
+            for tool in $missing; do
+              case "$tool" in
+                ninja) sudo apt-get install -y -qq ninja-build ;;
+                *)     sudo apt-get install -y -qq "$tool" ;;
+              esac
+            done
+          fi
 
       # The program's icon is the game's own, out of the APK: nothing of the game is kept in the
       # repository. Not fatal -- the .ico in the repository stands in if this cannot run.
+      # sips (macOS) scales the game's own PNG into the seven sizes; on Linux the repository's
+      # .ico, made from the same picture, is what the build links.
       - name: The game's icon
+        if: runner.os == 'macOS'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -82,7 +95,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: out/win-x64-cross-work
-          key: win-x64-cross-${{ hashFiles('runtime/win/x64/cross/*', 'runtime/win/x64/scarletnx/*', 'runtime/win/fetch-zlib.sh') }}
+          key: win-x64-cross-${{ runner.os }}-${{ hashFiles('runtime/win/x64/cross/*', 'runtime/win/x64/scarletnx/*', 'runtime/win/fetch-zlib.sh') }}
 
       - name: Build
         run: |

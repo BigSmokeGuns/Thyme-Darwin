@@ -136,7 +136,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: out/win-toolchain
-          key: win-arm64-toolchain-${{ hashFiles('runtime/win/setup-toolchain.sh', 'runtime/win/fetch-zlib.sh') }}
+          key: win-arm64-toolchain-${{ runner.os }}-${{ hashFiles('runtime/win/setup-toolchain.sh', 'runtime/win/fetch-zlib.sh') }}
 
       - name: Toolchain
         run: runtime/win/setup-toolchain.sh

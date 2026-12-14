@@ -22,7 +22,13 @@ set -e
 H="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$H/../.." && pwd)"
 
-LLVM_MINGW="${LLVM_MINGW:-${TL_WIN_TOOLCHAIN:?set TL_WIN_TOOLCHAIN (runtime/win/setup-toolchain.sh) or LLVM_MINGW}/llvm-mingw-20261020-ucrt-macos-universal}"
+# Linux and macOS run the same build: each gets llvm-mingw's release for its own system,
+# unpacked by setup-toolchain.sh under the name that release has.
+case "$(uname -s)" in
+    Darwin) LLVM_HOST=macos-universal ;;
+    *)      LLVM_HOST=ubuntu-22.04-x86_64 ;;
+esac
+LLVM_MINGW="${LLVM_MINGW:-${TL_WIN_TOOLCHAIN:?set TL_WIN_TOOLCHAIN (runtime/win/setup-toolchain.sh) or LLVM_MINGW}/llvm-mingw-20261020-ucrt-$LLVM_HOST}"
 [ -x "$LLVM_MINGW/bin/x86_64-w64-mingw32-clang" ] || {
     echo "build-x64-cross: no $LLVM_MINGW/bin/x86_64-w64-mingw32-clang; set LLVM_MINGW to an llvm-mingw folder" >&2; exit 1; }
 WORK="${X64_CROSS_WORK:-$REPO/out/win-x64-cross-work}"

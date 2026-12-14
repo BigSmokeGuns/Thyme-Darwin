@@ -8,16 +8,26 @@ set -e
 H="$(cd "$(dirname "$0")" && pwd)"
 TC="${TL_WIN_TOOLCHAIN:?set TL_WIN_TOOLCHAIN to an empty folder for the toolchain}"
 LLVM_MINGW=20261020
-LLVM_MINGW_SHA256=e9c13e4ede38e715003ffc674d4d00a1088df8235439d1f0c16188ff0704c17e
 ZLIB=1.3.1
+# The same compiler for either host the Windows build runs on: a Linux runner and a macOS one
+# get the same llvm-mingw, from the release built for that system.
+case "$(uname -s)" in
+    Darwin) LLVM_HOST=macos-universal
+            LLVM_MINGW_SHA256=e9c13e4ede38e715003ffc674d4d00a1088df8235439d1f0c16188ff0704c17e ;;
+    *)      LLVM_HOST=ubuntu-22.04-x86_64
+            LLVM_MINGW_SHA256=55064b60b991a1e1e8090b8c2f84e82b22cfe5903d12c159d65064cf5e8ae335 ;;
+esac
+LLVM_DIR="llvm-mingw-$LLVM_MINGW-ucrt-$LLVM_HOST"
 mkdir -p "$TC" && cd "$TC"
-if [ ! -d "llvm-mingw-$LLVM_MINGW-ucrt-macos-universal" ]; then
-    curl -fL --retry 3 -o llvm-mingw.tar.xz "https://github.com/mstorsjo/llvm-mingw/releases/download/$LLVM_MINGW/llvm-mingw-$LLVM_MINGW-ucrt-macos-universal.tar.xz"
-    echo "$LLVM_MINGW_SHA256  llvm-mingw.tar.xz" | shasum -a 256 -c -
+sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
+if [ ! -d "$LLVM_DIR" ]; then
+    curl -fL --retry 3 -o llvm-mingw.tar.xz "https://github.com/mstorsjo/llvm-mingw/releases/download/$LLVM_MINGW/$LLVM_DIR.tar.xz"
+    got="$(sha256 llvm-mingw.tar.xz)"
+    [ "$got" = "$LLVM_MINGW_SHA256" ] || { echo "setup-toolchain: llvm-mingw.tar.xz is $got, expected $LLVM_MINGW_SHA256" >&2; exit 1; }
     tar xf llvm-mingw.tar.xz && rm llvm-mingw.tar.xz
 fi
-CC="$TC/llvm-mingw-$LLVM_MINGW-ucrt-macos-universal/bin/aarch64-w64-mingw32-clang"
-AR="$TC/llvm-mingw-$LLVM_MINGW-ucrt-macos-universal/bin/llvm-ar"
+CC="$TC/$LLVM_DIR/bin/aarch64-w64-mingw32-clang"
+AR="$TC/$LLVM_DIR/bin/llvm-ar"
 # zlib-$ZLIB and its guest copy (64-bit uLong), shared with the x86-64 build
 "$H/fetch-zlib.sh" "$TC"
 SRCS="adler32 compress crc32 deflate gzclose gzlib gzread gzwrite infback inffast inflate inftrees trees uncompr zutil"

@@ -759,11 +759,19 @@ static void build_general_page(HWND p)
         L"自动（推荐）", L"关闭（100%）", L"125%", L"150%", L"200%", L"250%", L"300%"
     };
     static const int aa_values[] = { 0, 100, 125, 150, 200, 250, 300 };
+    /* A hand-edited value lands on the nearest offered row; 0 (auto) is its own
+     * row and always wins ties against 100. */
+    int aa_sel = 0, aa_best = 1000;
     for (int i = 0; i < 7; i++) {
         SendMessageW(aa, CB_ADDSTRING, 0, (LPARAM)aa_names[i]);
-        if (aa_values[i] == g_pending.render_scale) SendMessageW(aa, CB_SETCURSEL, i, 0);
+        int d = aa_values[i] - g_pending.render_scale;
+        if (d < 0) d = -d;
+        if (g_pending.render_scale == 0 ? i == 0 : d < aa_best) {
+            aa_best = d;
+            aa_sel = i;
+        }
     }
-    if (SendMessageW(aa, CB_GETCURSEL, 0, 0) < 0) SendMessageW(aa, CB_SETCURSEL, 0, 0);
+    SendMessageW(aa, CB_SETCURSEL, aa_sel, 0);
     add_ruled(p, L"STATIC", L"抗锯齿（超采样）让游戏以更高分辨率绘制、再平滑缩回窗口，数值越高画面越平滑、字体越清晰，也越吃显卡。100% 是不缩放；「自动」按显卡预算取最大。改动立即生效。",
               0, 24, 476, 460, 32, ID_AA_FOOTER, W_FULL, 220);
     mode_refresh(p);

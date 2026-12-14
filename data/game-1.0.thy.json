@@ -1,0 +1,23 @@
+{
+ "version": "1.0.thy",
+ "obb_name": "main.713.com.ea.game.pvz2_thy.obb",
+ "apk_sha256": "69ceb8f16c558605dab76c3e7a4109c940494290a869d1fdb17879be4915bc14",
+ "apk_size": 45379753,
+ "obb_sha256": "05e3ad5dadc9bbc288e1c6e3e9c0eb6c9c3e6eba9cf5e06a14737f0e253b61cc",
+ "obb_size": 912113664,
+ "libs": ["libc++_shared", "libNimble", "libPVZ2"],
+ "libs_sha256": {
+  "libPVZ2.so": "4d486ad4dbc0da6af07bbac87b19d7eb0bc00b2ef8ce3ff2ea22ff1fb240767e",
+  "libNimble.so": "43586263eaba06b7a4cfb5528bffaefdff2ee8dc21589958d16476a7b92d3ac7",
+  "libc++_shared.so": "38815e321b404e8363aba1c0a5a86649eed45ce31007740039dddb780ea1d653"
+ },
+ "mod_lib": null,
+ "cdn_url": null,
+ "notes": [
+  "PvZ2 Thyme 1.0.thy: package com.ea.game.pvz2_thy, versionCode 713.",
+  "No libRFLib: the mod is patched into libPVZ2.so itself, so there is no",
+  "framework library to load and no hook table to bake.",
+  "libNimble.so and libc++_shared.so are the same prebuilts Reflourished 1.5.0",
+  "ships; only libPVZ2.so differs (built 2022-05-13, Reflourished's 2022-01-05)."
+ ]
+}

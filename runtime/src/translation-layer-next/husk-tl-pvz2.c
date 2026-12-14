@@ -107,7 +107,11 @@ void tl_nwindow_configure(int w, int h, void *layer);
 void tl_nwindow_resize(int w, int h);
 void *tl_nwindow_get(void);
 
-#define PKG "com.ea.game.pvz2_rfl"
+/* Thyme is the game's own library, patched: there is no framework library to
+ * load, initialise or hook. Set to 1 to build a mod that ships its own libRFLib. */
+#define HAVE_MOD_LIB 0
+
+#define PKG "com.ea.game.pvz2_thy"
 #define APP "com/popcap/SexyAppFramework/AndroidGameApp"
 #define ACT "com/popcap/SexyAppFramework/SexyAppFrameworkActivity"
 #define ACT2 "com/popcap/PvZ2/PvZ2GameActivity"
@@ -2599,7 +2603,7 @@ static void x64_preload(const char *name, uint64_t size, void *user)
     (void)size; (void)user;
     const char *base = strrchr(name, '/');
     base = base ? base + 1 : name;
-    if (!strcmp(base, "libRFLib.so") && getenv("TL_AOT_NO_MOD")) return;
+    if (!strcmp(base, "libRFLib.so")) return;   /* no framework library */
     if (!tl_ld_find_lib(base)) load(base);
 }
 #endif
@@ -2744,7 +2748,9 @@ bool tl_pvz2_start(const tl_ga_config *cfg)
     /* x86-64: all the code goes into one translation (calls between the libraries stay inside it), made before any of
      * it runs and kept in the data folder, so only the first start waits for it. That includes the libraries the game
      * opens later itself (libcrashlytics.so at the surface's creation): loaded now, its dlopen finds them here. */
+#if HAVE_MOD_LIB
     if (!getenv("TL_AOT_NO_MOD")) load("libRFLib.so");
+#endif
     tl_ld_apk_libs(x64_preload, NULL);
     {
         char cache[1100], err[300];
@@ -2775,6 +2781,7 @@ bool tl_pvz2_start(const tl_ga_config *cfg)
      * is redirected to the shim: it records what was asked for (site and replacement) and
      * returns, and the game runs on the original code until the hooks are baked in. The
      * library itself is still loaded -- the game expects it, and its constructors run. */
+#if HAVE_MOD_LIB
     if (getenv("TL_AOT_NO_MOD"))
         tl_log_line("pvz2: libRFLib.so not loaded (TL_AOT_NO_MOD)");
     else {
@@ -2784,6 +2791,11 @@ bool tl_pvz2_start(const tl_ga_config *cfg)
         if (rfl) clip_shortcut_install(rfl);
 #endif
     }
+#else
+    /* Thyme patches the game's own code, so there is no second library: its
+     * constructors already ran with libPVZ2's, and its hooks are already in
+     * libPVZ2's text before the signature. */
+#endif
     if (getenv("TL_PVZ2_PROBE")) {
         tl_ld_probe(game, 0x166bf4c, probe_changed);
         tl_ld_probe(game, 0x166e59c, probe_changed_lambda);
@@ -2916,8 +2928,8 @@ static void *guest_code(uint64_t guest_vaddr);
  *     so it stays past that edge too; the pixel covers the blend's rounding). Nothing is drawn.
  * Fewer than 3 corners draw nothing either way. Anything else (and NaNs, huge coordinates, an inverted rect) goes to
  * the game's own code. TL_PVZ2_NO_CLIP_SHORTCUT=1 leaves the game's function alone. */
-#define GUEST_CLIP_DRAW_POLYGON 0x1762604
-#define GUEST_DRAW_PRIMITIVES   0x1762190
+#define GUEST_CLIP_DRAW_POLYGON 0x17ddb6c
+#define GUEST_DRAW_PRIMITIVES 0x17dd6f8
 typedef void (*clip_draw_fn)(void *, void *, void *);
 typedef void (*draw_prims_fn)(void *, int, int, void *, int, int);
 static clip_draw_fn g_clip_game;
@@ -3030,7 +3042,7 @@ static bool guest_read(uint64_t addr, void *out, size_t size);
  * so the request comes here from the host's thread and is done in the draw
  * loop. The mode is off by default (the ordinary tap at the shovel's place is
  * what the game expects); 1 is the touch first, 2 is the call. */
-#define GUEST_SHOVEL_ON_MOUSE_DOWN 0x13ab0a0
+#define GUEST_SHOVEL_ON_MOUSE_DOWN 0x1412478
 
 static atomic_int g_shovel_mode;      /* 0 off, 1 the touch first, 2 the call */
 static atomic_int g_shovel_pending;   /* a request is waiting */
@@ -3043,7 +3055,7 @@ static int g_shovel_touch_down;       /* the down of the touch path */
  *
  * It is off by default: the host's own warning is enough for now, and the
  * guest's function is experimental (the RE lane's MEMORY-WARNING.md). */
-#define GUEST_LOW_MEMORY_WARNING 0x93fcb0
+#define GUEST_LOW_MEMORY_WARNING 0x98310c
 static atomic_int g_low_memory_pending;
 static atomic_int g_low_memory_on;
 
@@ -3101,24 +3113,24 @@ static void guest_low_memory_warning(void)
  * event is the game's own pointer-event struct (0x34 bytes, and the int at
  * +0x30 is 0 -- a pointer down).
  */
-#define GUEST_BOARD_GETTER        0xce4d8c
-#define GUEST_SEED_BANK           0xaa1be8
-#define GUEST_SEED_BANK_ITEM      0x12d2374
-#define GUEST_UI_REGISTRY         0x14ead90
-#define GUEST_UI_REF_RESOLVE      0x14f39cc
-#define GUEST_UI_REF_IS_NULL      0x14d926c
-#define GUEST_UI_REF_TYPE         0x14d9178
-#define GUEST_UI_POOL             0x14f31a4
-#define GUEST_UI_POOL_ITEM        0x14ede00
-#define GUEST_UI_REF_RELEASE      0x14d9154
+#define GUEST_BOARD_GETTER 0xd2c330
+#define GUEST_SEED_BANK 0xae7f1c
+#define GUEST_SEED_BANK_ITEM 0x133b0e0
+#define GUEST_UI_REGISTRY 0x1563c38
+#define GUEST_UI_REF_RESOLVE 0x156c874
+#define GUEST_UI_REF_IS_NULL 0x1552114
+#define GUEST_UI_REF_TYPE 0x1552020
+#define GUEST_UI_POOL 0x156c04c
+#define GUEST_UI_POOL_ITEM 0x1566ca8
+#define GUEST_UI_REF_RELEASE 0x1551ffc
 /* The game's own packet-release decision (R3's static/CURSOR.md): either
  * retire a repeated pick or move the active cursor to pending. Calling
  * abc634 directly skips the same-card cancellation flag set by AddEntity. */
-#define GUEST_CURSOR_RELEASE      0x761074
+#define GUEST_CURSOR_RELEASE 0x79efac
 /* The shovel's cursor (ShovelCursor, made by ShovelUI::OnMouseDown at
  * 0x146046c): its input handler (0x1460734) runs the same release decision
  * on a release over its own button, and digs on a release anywhere else. */
-#define GUEST_SHOVEL_CURSOR_VTABLE 0x24d8b60
+#define GUEST_SHOVEL_CURSOR_VTABLE 0x2629170
 
 static atomic_int g_seed_pick_pending;   /* a slot is waiting */
 static atomic_int g_seed_pick_slot;
@@ -3392,7 +3404,7 @@ static bool guest_widget_shown_raw(void *widget)
  * is 7dec64. WidgetManager::SetBaseModal (1555908) stores the modal at +e0;
  * +c8 is keyboard focus, NOT the modal. All reads/calls run on the game thread.
  * Unknown state fails closed, including a board that is being torn down. */
-#define GUEST_ANY_PAUSED 0x7dec64
+#define GUEST_ANY_PAUSED 0x81dc50
 
 /* The predicate itself, without the log: the badge snapshot asks every frame,
  * so it gets the answer and the reason only (the caller logs a transition). */
@@ -3496,18 +3508,18 @@ static uint64_t guest_live_shortcut_board(const char *what)
  * Never write sun/currency/plant-food counters or object state. Exact vtables
  * exclude rewards, fake coins and other interactive objects:
  * CollectableCoinFake is 0x23bbc18 and is not accepted. */
-#define GUEST_COLLECTABLE_ITERATOR 0x11beef0
-#define GUEST_ITERATOR_HAS_NEXT    0x14ea3cc
-#define GUEST_ITERATOR_REFERENCE   0x14ea364
-#define GUEST_ITERATOR_NEXT        0x14ea3b0
-#define GUEST_ITERATOR_DESTROY     0x14ea1fc
-#define GUEST_COLLECT_REQUEST      0x64f998
-#define GUEST_SUN_VALUE            0x75a96c
-#define GUEST_SUN_VTABLE           0x2395208
-#define GUEST_COIN_VTABLE          0x23bb9b8
-#define GUEST_GEM_VTABLE           0x2399d48
-#define GUEST_PLANTFOOD_VTABLE     0x24250b8
-#define GUEST_SPROUT_VTABLE        0x24d5ce0
+#define GUEST_COLLECTABLE_ITERATOR 0x1222c40
+#define GUEST_ITERATOR_HAS_NEXT 0x1563274
+#define GUEST_ITERATOR_REFERENCE 0x156320c
+#define GUEST_ITERATOR_NEXT 0x1563258
+#define GUEST_ITERATOR_DESTROY 0x15630a4
+#define GUEST_COLLECT_REQUEST 0x68bc8c
+#define GUEST_SUN_VALUE 0x7988a4
+#define GUEST_SUN_VTABLE 0x24e1078
+#define GUEST_COIN_VTABLE 0x2508048
+#define GUEST_GEM_VTABLE 0x24e5c38
+#define GUEST_PLANTFOOD_VTABLE 0x2571a38
+#define GUEST_SPROUT_VTABLE 0x2625f10
 
 static uint64_t guest_collectable_from_ref(uint64_t registry, uint64_t *ref, bool *ok)
 {
@@ -3640,7 +3652,7 @@ static void guest_collect_sun(void)
  * three). The holder's width compared with one button's tells how many this
  * level has, whatever scale the app's design space is using.
  */
-#define GUEST_FAST_FORWARD_VTABLE  0x24b2dc0
+#define GUEST_FAST_FORWARD_VTABLE 0x26028b0
 #define GUEST_FAST_FORWARD_TOGGLE  0x88
 #define GUEST_FAST_FORWARD_STATE   0x19a
 #define PVZ2_POWERUP_STEP          98.0
@@ -4107,7 +4119,7 @@ void tl_pvz2_set_native_shovel(int mode)
 
 /* The game's own pause menu (PauseDialog): while it is up it is the widget
  * manager's modal, and its rect -- in the app's own space -- is at +0x44. */
-#define GUEST_PAUSE_DIALOG_VTABLE 0x24bcf00
+#define GUEST_PAUSE_DIALOG_VTABLE 0x260ca70
 static bool guest_pause_menu_rect(int *r)
 {
     bool ok = false;
@@ -4597,8 +4609,8 @@ static bool guest_write_u64(uint64_t addr, uint64_t value)
  *
  * The rect is in the app's own space (the game's design size), not in the
  * surface's, so it is scaled before the host taps it. */
-#define GUEST_FIND_WIDGET    0x5beb44
-#define GUEST_ANCHORED_RECT  0x5c1788
+#define GUEST_FIND_WIDGET 0x5f9b70
+#define GUEST_ANCHORED_RECT 0x5fc7b4
 
 static void *guest_code(uint64_t guest_vaddr)
 {
@@ -6713,9 +6725,9 @@ void tl_pvz2_lifecycle_foreground(void) { lifecycle_request(2); }
  *      jobs;
  *   4. the pump, which runs them.
  */
-#define GUEST_DRIVER_GLOBAL     0x25a4e50    /* the driver's own global */
-#define GUEST_ORIENTATION_CACHE 0x2555610    /* the orientation the guest believes in */
-#define GUEST_SET_WIDTH_HEIGHT  0x93ead0     /* LawnApp::SetWidthHeight(app, height) */
+#define GUEST_DRIVER_GLOBAL 0x26fb488    /* the driver's own global */
+#define GUEST_ORIENTATION_CACHE 0x26ab6b8    /* the orientation the guest believes in */
+#define GUEST_SET_WIDTH_HEIGHT 0x981efc     /* LawnApp::SetWidthHeight(app, height) */
 
 /* The guest's own object: the driver's global holds the driver, and the driver
  * holds the LawnApp at +0x98. */

@@ -51,7 +51,10 @@ if [ -f "$SRC" ]; then
 else
     LIB="$SRC"
 fi
-for so in libc++_shared libNimble libPVZ2 libRFLib; do
+# The libraries this mod ships. A mod that patches the game's library itself has no
+# framework library of its own, and the list comes from its game description.
+LIBS_LIST="${GUEST_LIBS:-libc++_shared libNimble libPVZ2 libRFLib}"
+for so in $LIBS_LIST; do
     [ -f "$LIB/$so.so" ] || { echo "no $so.so in $LIB" >&2; exit 1; }
 done
 
@@ -123,8 +126,11 @@ if [ -n "${HOOKS:-}" ]; then
 fi
 convert libPVZ2 2 --shim "$OUT/libc++_shared.dylib" --shim "$OUT/libNimble.dylib" \
                   ${HOOK_ARG[@]+"${HOOK_ARG[@]}"}
-convert libRFLib 3 --shim "$OUT/libPVZ2.dylib" --shim "$OUT/libc++_shared.dylib" \
-                  --shim "$OUT/libNimble.dylib"
+# Only for a mod that brings a framework library of its own.
+if [ -f "$LIB/libRFLib.so" ]; then
+    convert libRFLib 3 --shim "$OUT/libPVZ2.dylib" --shim "$OUT/libc++_shared.dylib" \
+                      --shim "$OUT/libNimble.dylib"
+fi
 
 echo
 echo "==> in $OUT:"

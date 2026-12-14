@@ -53,9 +53,10 @@ mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 WORK="$OUT/.work"
 mkdir -p "$WORK"
-GAME="$ROOT/data/game-1.5.0.json"
-HOOKS="$ROOT/data/hooks-1.5.0.json"
+GAME="${GAME_JSON:-$ROOT/data/game-1.5.0.json}"
+HOOKS="${HOOKS_JSON-$ROOT/data/hooks-1.5.0.json}"
 json() { python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(eval(sys.argv[2]))" "$GAME" "$1"; }
+has() { python3 -c "import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if d.get(sys.argv[2]) else 1)" "$GAME" "$1"; }
 step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 
 # ---------------------------------------------------------------- the game files
@@ -71,8 +72,11 @@ fetch() {   # fetch <file|url> <dest>: a local file is used as it is
 step "the game files"
 APK="$(fetch "$APK" "$WORK/game.apk")"
 # The mod's library is the one this version pins, not the APK's own (scripts/mod-lib.py).
-python3 "$ROOT/scripts/mod-lib.py" "$APK" "$WORK/game-mod.apk" ${MOD_LIB:+--lib "$MOD_LIB"}
-APK="$WORK/game-mod.apk"
+# A mod that patches the game's library instead -- Thyme -- has none, and the APK is used as it is.
+if has mod_lib; then
+    python3 "$ROOT/scripts/mod-lib.py" "$APK" "$WORK/game-mod.apk" ${MOD_LIB:+--lib "$MOD_LIB"}
+    APK="$WORK/game-mod.apk"
+fi
 # The OBB: needed for full apps, not for slim ones (they download it themselves).
 NEED_OBB=1
 [ "$SLIM" = 1 ] && NEED_OBB=0
@@ -80,11 +84,14 @@ if [ "$NEED_OBB" = 1 ]; then
     [ -n "$OBB" ] || OBB="$(json 'd["obb_urls"][0]')"
     OBB="$(fetch "$OBB" "$WORK/game.obb")"
 fi
-if [ -z "$CDN" ]; then
-    CDN="$WORK/1.5.0.main.tar"
+if ! has cdn_url; then
+    # No CDN: every byte the game needs is in its own expansion file.
+    CDN=none
+elif [ -z "$CDN" ]; then
+    CDN="$WORK/$(basename "$(json 'd["cdn_url"]')")"
     [ -s "$CDN" ] || curl -fL --retry 3 -o "$CDN" "$(json 'd["cdn_url"]')"
 else
-    CDN="$(fetch "$CDN" "$WORK/1.5.0.main.tar")"
+    CDN="$(fetch "$CDN" "$WORK/$(basename "$CDN")")"
 fi
 
 # The mod's hooks were recorded against one exact build of the game's code, so the
@@ -92,12 +99,12 @@ fi
 rm -rf "$WORK/libs"; mkdir -p "$WORK/libs"
 unzip -o -q "$APK" 'lib/arm64-v8a/*.so' -d "$WORK/libs" || { echo "$APK is not an Android APK with arm64 libraries" >&2; exit 1; }
 LIBS="$WORK/libs/lib/arm64-v8a"
-for so in libPVZ2.so libRFLib.so libNimble.so libc++_shared.so; do
+for so in $(json '" ".join(x + ".so" for x in d["libs"])'); do
     want="$(json "d['libs_sha256']['$so']")"
     have="$(shasum -a 256 "$LIBS/$so" 2>/dev/null | cut -d' ' -f1)"
     if [ "$want" != "$have" ]; then
-        echo "this APK's $so is not the one Reflourished $(json 'd["version"]') ships." >&2
-        echo "Use the PvZ2 Reflourished $(json 'd["version"]') APK from the mod's official downloads." >&2
+        echo "this APK's $so is not the one $(json 'd["version"]') ships." >&2
+        echo "Use the PvZ2 $(json 'd["version"]') APK from the mod's official downloads." >&2
         exit 1
     fi
 done
@@ -117,6 +124,7 @@ OBB_URLS="$(python3 -c "import json,sys; print(' '.join(json.load(open(sys.argv[
 OBB_SHA256="$(json 'd["obb_sha256"]')"
 OBB_SIZE="$(json 'd["obb_size"]')"
 OBB_NAME="$(json 'd["obb_name"]')"
+GUEST_LIBS="$(json '" ".join(d["libs"])')"
 
 # ---------------------------------------------------------------- iPhone and iPad
 if [ "$WANT_IOS" = 1 ] || [ "$WANT_IOS_SIM" = 1 ]; then
@@ -153,7 +161,7 @@ if [ "$WANT_IOS" = 1 ] || [ "$WANT_IOS_SIM" = 1 ]; then
         step "the game's code for iOS: reused from the last build"
     else
         step "converting the game's code for iOS"
-        HOOKS="$HOOKS" bash "$ROOT/converter/build-ios-dylibs.sh" "$LIBS" "$WORK/ios-dylibs"
+        HOOKS="$HOOKS" GUEST_LIBS="$GUEST_LIBS" bash "$ROOT/converter/build-ios-dylibs.sh" "$LIBS" "$WORK/ios-dylibs"
         python3 "$ROOT/converter/check-build.py" "$WORK/ios-dylibs"
     fi
 
@@ -190,7 +198,7 @@ if [ "$WANT_MAC" = 1 ]; then
         step "the game's code for the Mac: reused from the last build"
     else
         step "converting the game's code for the Mac"
-        HOOKS="$HOOKS" GLES="$ANGLE_MAC/libGLESv2.dylib" \
+        HOOKS="$HOOKS" GUEST_LIBS="$GUEST_LIBS" GLES="$ANGLE_MAC/libGLESv2.dylib" \
             bash "$ROOT/converter/build-macos-dylibs.sh" "$LIBS" "$WORK/macos-dylibs"
     fi
 

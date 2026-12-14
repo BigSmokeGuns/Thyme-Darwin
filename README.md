@@ -1,9 +1,10 @@
 <h1 align="center">Thyme-Darwin</h1>
 
-//<p align="center"><b>PvZ2: Thyme on iPhone, iPad, Mac and Windows.</b><br>No jailbreak, no JIT, no emulator.</p>
 <p align="center">
   <img src="title.png" alt="PvZ2: Thyme on iPhone, iPad, Mac and Windows" width="100%">
 </p>
+
+<p align="center"><b>PvZ2: Thyme on iPhone, iPad, Mac and Windows.</b><br>No jailbreak, no JIT, no emulator.</p>
 
 <p align="center">
   <a href="https://github.com/BigSmokeGuns/Thyme-AT"><img alt="Game version" src="https://img.shields.io/badge/PvZ2%20Thyme-1.0.thy-2ea44f"></a>

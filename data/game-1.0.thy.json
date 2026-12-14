@@ -1,6 +1,9 @@
 {
  "version": "1.0.thy",
  "name": "Thyme",
+ "package": "com.ea.game.pvz2_thy",
+ "version_code": 713,
+ "version_name": "1.0.thy",
  "obb_name": "main.713.com.ea.game.pvz2_thy.obb",
  "apk_sha256": "69ceb8f16c558605dab76c3e7a4109c940494290a869d1fdb17879be4915bc14",
  "apk_size": 45379753,

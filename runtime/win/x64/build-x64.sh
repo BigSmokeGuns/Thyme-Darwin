@@ -16,7 +16,7 @@ R="$(cd "$1" && pwd)"; SNX="$(cd "$2" && pwd)"; Z="$(cd "$3" && pwd)"; OUT="$4";
 H="$R/win"; N="$R/src/translation-layer-next"; T="$R/src/translation-layer"; X="$H/x64"
 VERSION="${APP_VERSION:-$(cat "$R/../VERSION")}"
 WS="$R/../prebuilt/winsparkle"
-FEED="${SPARKLE_FEED_URL:-https://raw.githubusercontent.com/oenderg/Reflourished-Darwin/main/sparkle/windows-appcast.xml}"
+FEED="${SPARKLE_FEED_URL:-https://raw.githubusercontent.com/BigSmokeGuns/Thyme-Darwin/main/sparkle/windows-appcast.xml}"
 KEY="${SPARKLE_PUBLIC_KEY:-$(cat "$R/../sparkle/public-key" 2>/dev/null || true)}"
 OBJ="$OUT/obj"; mkdir -p "$OBJ" "$OUT"
 if [ -n "${X64_CROSS_SYSROOT:-}" ]; then
@@ -45,11 +45,11 @@ fi
 UPD_DEFS="-DPVZ2_UPDATES=0"; UPD_EXTRA=""; UPD_LIBS=""
 case "$target" in
     starttest) SRCS="$WIN_CORE $X/husk-tl-x64.c $X/x64-starttest.c"; EXE="$OUT/rfl-x64-starttest.exe" ;;
-    game) SRCS="$WIN_CORE $WIN_GAME $X/husk-tl-x64.c"; EXE="$OUT/PvZ2 Reflourished x64.exe"
+    game) SRCS="$WIN_CORE $WIN_GAME $X/husk-tl-x64.c"; EXE="$OUT/PvZ2Thyme x64.exe"
         UPD_DEFS="-DPVZ2_UPDATES=1 -DPVZ2_UPDATE_FEED_URL=\"$FEED\" -DPVZ2_UPDATE_PUBLIC_KEY=\"$KEY\""
         UPD_EXTRA="-I$WS/include"; UPD_LIBS="-L$WS/x64 -lWinSparkle"
         LDX="-mwindows -lwinmm -lshell32 -lole32 -luuid -lcomctl32 -lwinhttp -lgdiplus -ldwmapi -luxtheme -lshlwapi -lcomdlg32" ;;
-    game-portable) SRCS="$WIN_CORE $WIN_GAME $X/husk-tl-x64.c"; EXE="$OUT-portable/PvZ2 Reflourished x64.exe"
+    game-portable) SRCS="$WIN_CORE $WIN_GAME $X/husk-tl-x64.c"; EXE="$OUT-portable/PvZ2Thyme x64.exe"
         LDX="-mwindows -lwinmm -lshell32 -lole32 -luuid -lcomctl32 -lwinhttp -lgdiplus -ldwmapi -luxtheme -lshlwapi -lcomdlg32" ;;
     *) echo "unknown target $target" >&2; exit 2 ;;
 esac

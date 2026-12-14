@@ -32,7 +32,7 @@
 void tl_log_line(const char *fmt, ...);
 void tl_win_mkdirs(const char *path);
 
-#define OBB_CLASS L"PvZ2ReflourishedObb"
+#define OBB_CLASS L"PvZ2ThymeObb"
 #define ID_RETRY 1
 #define ID_CANCEL 2
 #define TIMER_PROGRESS 1
@@ -182,7 +182,7 @@ static int obb_http(char *why, size_t whyn)
                         (int)uc.dwExtraInfoLength, uc.lpszExtraInfo ? uc.lpszExtraInfo : L"");
     if (pn <= 0 || pn >= 2048) { snprintf(why, whyn, "The download link is not valid."); return 0; }
 
-    ses = WinHttpOpen(L"PvZ2 Reflourished/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+    ses = WinHttpOpen(L"PvZ2Thyme/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                       WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!ses) { snprintf(why, whyn, "WinHTTP could not start (%lu).", GetLastError()); goto done; }
     WinHttpSetTimeouts(ses, 30000, 30000, 30000, 15000);
@@ -400,7 +400,7 @@ static void build_window(void)
     if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0)) { area.right = GetSystemMetrics(SM_CXSCREEN); area.bottom = GetSystemMetrics(SM_CYSCREEN); }
     int x = area.left + ((area.right - area.left) - w) / 2;
     int y = area.top + ((area.bottom - area.top) - h) / 2;
-    D.win = CreateWindowExW(0, OBB_CLASS, L"PvZ2 Reflourished", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
+    D.win = CreateWindowExW(0, OBB_CLASS, L"PvZ2Thyme", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
                             x, y, w, h, NULL, NULL, inst, NULL);
     if (!D.win) return;
     pvz2_window_app_id(D.win);

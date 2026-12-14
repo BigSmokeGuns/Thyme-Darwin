@@ -26,14 +26,14 @@ SDKNAME=iphoneos
 TARGET="arm64-apple-ios$DEPLOY"
 SDK_ARGS=()
 if [ "${IOS_SIM:-0}" = 1 ]; then
-    APP="${IOS_SIM_APP:-$OUT/PvZ2-Reflourished-sim.app}"
+    APP="${IOS_SIM_APP:-$OUT/PvZ2Thyme-sim.app}"
     ANGLE="$R/build/iossim-arm64/sysroot/lib/libANGLE-shared.dylib"
     SDKNAME=iphonesimulator
     TARGET="$TARGET-simulator"
     SDK_ARGS=(-isysroot "$(xcrun --sdk "$SDKNAME" --show-sdk-path)")
 fi
 # A specific provisioning profile fixes the bundle ID; override when signing with one.
-BUNDLE_ID="${BUNDLE_ID:-io.github.oenderg.reflourished-darwin}"
+BUNDLE_ID="${BUNDLE_ID:-io.github.bigsmokeguns.thyme-darwin}"
 
 [ -f "$ANGLE" ] || { echo "no ANGLE at $ANGLE -- run scripts/build_angle_ios.sh first" >&2; exit 1; }
 
@@ -106,8 +106,8 @@ cat > "$APP/Info.plist" <<PLIST
 <dict>
 	<key>CFBundleExecutable</key><string>PvZ2</string>
 	<key>CFBundleIdentifier</key><string>${BUNDLE_ID}</string>
-	<key>CFBundleName</key><string>PvZ2 Reflourished</string>
-	<key>CFBundleDisplayName</key><string>PvZ2 Reflourished</string>
+	<key>CFBundleName</key><string>PvZ2Thyme</string>
+	<key>CFBundleDisplayName</key><string>PvZ2Thyme</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleVersion</key><string>${APP_BUILD}</string>
 	<key>CFBundleShortVersionString</key><string>${APP_VERSION}</string>
@@ -244,7 +244,7 @@ if [ -n "${ICON_PNG:-}" ]; then
         $PB -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles: string $n" \
             "$APP/Info.plist"
     done
-    echo "==> set Reflourished's icon"
+    echo "==> set PvZ2Thyme's icon"
 fi
 
 

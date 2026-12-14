@@ -6,7 +6,7 @@
 set -e
 H="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$H/../.." && pwd)"
-REPOSITORY="${GITHUB_REPOSITORY:-oenderg/Reflourished-Darwin}"
+REPOSITORY="${GITHUB_REPOSITORY:-BigSmokeGuns/Thyme-Darwin}"
 CACHE="$REPO/out/win/angle-download"
 ARCH="${1:-all}"
 [ "$ARCH" = all ] && set -- x64 arm64 || set -- "$ARCH"

@@ -38,8 +38,8 @@ OUT="$REPO/out/win-x64"
 sh "$H/x64/build-x64.sh" "$REPO/runtime" "$WORK/scarletnx" "$WORK/zlib" "$OUT" "$target"
 
 case "$target" in
-    game) EXE="$OUT/PvZ2 Reflourished x64.exe" ;;
-    game-portable) EXE="$OUT-portable/PvZ2 Reflourished x64.exe" ;;
+    game) EXE="$OUT/PvZ2Thyme x64.exe" ;;
+    game-portable) EXE="$OUT-portable/PvZ2Thyme x64.exe" ;;
     *) exit 0 ;;
 esac
 CLANG64_BIN="$X64_CROSS_SYSROOT/clang64/bin" PATH="$LLVM_MINGW/bin:$PATH" \

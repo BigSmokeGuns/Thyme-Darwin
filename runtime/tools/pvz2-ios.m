@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * Minimal iOS host for the PvZ2: Reflourished driver.
+ * Minimal iOS host for the PvZ2Thyme driver.
  *
  * This is the device counterpart of tools/pvz2-window.m: the same driver, the
  * same off-screen-free path through a real CAMetalLayer, but on UIKit and with
@@ -2113,7 +2113,7 @@ static NSDictionary *obb_info(void)
     if (!have_inputs) {
         tl_log_line("ios: no APK/OBB in Documents; see the app's README");
         show_message(vc, @"Game files needed",
-                     @"Put your Reflourished .apk in this app's Documents folder and the OBB at "
+                     @"Put your PvZ2Thyme .apk in this app's Documents folder and the OBB at "
                       "Documents/obb/main.675.com.ea.game.pvz2_rfl.obb, then relaunch.");
         return;
     }

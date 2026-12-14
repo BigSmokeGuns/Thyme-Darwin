@@ -20,7 +20,7 @@
 #define TL_DISCORD_BUTTON_URL "https://pvz.oender.dev/#reflourished"
 /* The app icon by its web address: the repo's own icon on the default branch,
  * so Discord shows the current one and no art is uploaded to the application. */
-#define TL_DISCORD_LARGE_IMAGE "https://raw.githubusercontent.com/oenderg/Reflourished-Darwin/HEAD/docs/banner/icon.png"
+#define TL_DISCORD_LARGE_IMAGE "https://raw.githubusercontent.com/BigSmokeGuns/Thyme-Darwin/HEAD/docs/banner/icon.png"
 
 typedef void (*tl_discord_log_fn)(const char *fmt, ...);
 

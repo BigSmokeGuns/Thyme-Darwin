@@ -1,5 +1,5 @@
 #!/bin/bash
-# PvZ2 Reflourished as an .ipa, with the game inside it and Reflourished's icon.
+# PvZ2Thyme as an .ipa, with the game inside it and PvZ2Thyme's icon.
 #
 #   tools/regress/build-ios-ipa.sh [out-dir]
 #
@@ -19,14 +19,14 @@ R="$(cd "$(dirname "$0")/../.." && pwd)"
 W="$(cd "$R/../../.." && pwd)"
 OUT="${1:-$R/build/pvz2-ipa}"
 
-GAME_APK="${GAME_APK:-$W/user/PvZ2 Reflourished 1.5.0.apk}"
+GAME_APK="${GAME_APK:-$W/user/PvZ2Thyme 1.5.0.apk}"
 GAME_OBB="${GAME_OBB:-/tmp/1.5.0.main.tar}"
 export GAME_APK GAME_OBB
 
 if [ -z "${ICON_PNG:-}" ]; then
     icon_dir="$OUT/icon"
     rm -rf "$icon_dir"; mkdir -p "$icon_dir"
-    echo "==> taking Reflourished's icon out of the apk"
+    echo "==> taking PvZ2Thyme's icon out of the apk"
     ICON_PNG="$icon_dir/icon.png"
     bash "$R/../scripts/app-icon.sh" "$GAME_APK" "$ICON_PNG"
 fi
@@ -37,7 +37,7 @@ export ICON_PNG
 if [ "${IOS_SIM:-0}" = 1 ]; then
     echo
     echo "install the simulator bundle directly:"
-    echo "  xcrun simctl install booted \"${IOS_SIM_APP:-$OUT/PvZ2-Reflourished-sim.app}\""
+    echo "  xcrun simctl install booted \"${IOS_SIM_APP:-$OUT/PvZ2Thyme-sim.app}\""
     exit 0
 fi
 

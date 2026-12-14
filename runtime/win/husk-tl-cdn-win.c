@@ -152,7 +152,7 @@ static tl_cdn_response *http_fetch(const char *url, const char *cache, char *why
                         (int)uc.dwExtraInfoLength, uc.lpszExtraInfo ? uc.lpszExtraInfo : L"");
     if (pn <= 0 || pn >= 2048) { snprintf(why, whyn, "path too long"); return NULL; }
 
-    session = WinHttpOpen(L"PvZ2 Reflourished/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+    session = WinHttpOpen(L"PvZ2Thyme/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                           WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!session) { snprintf(why, whyn, "WinHttpOpen: %lu", GetLastError()); goto done; }
     WinHttpSetTimeouts(session, 30000, 30000, 30000, 60000);

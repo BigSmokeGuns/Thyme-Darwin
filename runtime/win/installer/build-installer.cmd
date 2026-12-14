@@ -34,4 +34,4 @@ if not exist "%ISCC%" (
 
 "%ISCC%" /Qp /DStageDir="%STAGE%" /DOutDir="%OUT%" /DAppVersion="%VER%" /DGameVersion="%GAMEVER%" /DSetupIcon="%~dp0..\pvz2.ico" "%~dp0pvz2.iss"
 if errorlevel 1 exit /b 1
-echo built %OUT%\PvZ2-Reflourished-%GAMEVER%-Darwin-%VER%-Windows-Setup.exe
+echo built %OUT%\PvZ2Thyme-%GAMEVER%-%VER%-Windows-Setup.exe

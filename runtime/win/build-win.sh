@@ -24,7 +24,7 @@ WS="$REPO/prebuilt/winsparkle"
 # The Windows appcast and the EdDSA key of the Mac app's signature (the same key signs
 # both, docs/windows-shipping.md). A test build passes its own with SPARKLE_FEED_URL and
 # SPARKLE_PUBLIC_KEY; an empty key leaves the updater off.
-FEED="${SPARKLE_FEED_URL:-https://raw.githubusercontent.com/oenderg/Reflourished-Darwin/main/sparkle/windows-appcast.xml}"
+FEED="${SPARKLE_FEED_URL:-https://raw.githubusercontent.com/BigSmokeGuns/Thyme-Darwin/main/sparkle/windows-appcast.xml}"
 KEY="${SPARKLE_PUBLIC_KEY:-$(cat "$REPO/sparkle/public-key" 2>/dev/null || true)}"
 mkdir -p "$OBJ" "$BIN"
 N="$H/../src/translation-layer-next"; T="$H/../src/translation-layer"

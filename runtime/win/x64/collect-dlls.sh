@@ -2,7 +2,7 @@
 # Copy the DLLs the x86-64 program needs from MSYS2's CLANG64 into a folder, for the setup and
 # the zip (build-installer.sh and package-zip.sh take it as --x64-runtime). In the CLANG64 shell:
 #
-#   runtime/win/x64/collect-dlls.sh <PvZ2 Reflourished x64.exe> <folder>
+#   runtime/win/x64/collect-dlls.sh <PvZ2Thyme x64.exe> <folder>
 #
 # It follows the imports (llvm-objdump -p) from the program through every DLL found in
 # /clang64/bin; the rest are Windows' own (and WinSparkle.dll, which the setup adds). The set

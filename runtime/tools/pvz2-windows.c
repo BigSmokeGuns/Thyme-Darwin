@@ -73,9 +73,25 @@ int tl_win_obb_ensure(const char *data_dir, const char *exe_dir);
  * the start the surface follows the window's client size and drawing and touch are 1:1. */
 #define DESIGN_W 1748
 #define DESIGN_H 804
+
+/* How much the game draws above the picture, before the window has it. The game's
+ * own content is laid out for 1536 lines (it says so in the log: "the design is
+ * 1536 tall"), so a window shorter than that shows every sprite minified -- and a
+ * minified sprite without mipmaps is where the jagged edges and the shimmer come
+ * from. Drawing at 150% and letting DXGI average it down into the window is
+ * supersampling: the same aliasing, resolved instead of shown.
+ *
+ * The cost is bounded: the surface is never bigger than this many pixels, so a
+ * 4K window stays at 100% and a small one is drawn as sharply as the budget
+ * allows. %d of it is the picture itself (100% = off). */
+#define RENDER_BUDGET_PX (4200u * 1000u)
+static int g_render_scale;   /* percent; 0 = as much as the budget allows */
 #define MIN_CLIENT_W 800
 #define MIN_CLIENT_H 450
 #define WINDOW_STYLE (WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME | WS_CLIPCHILDREN)
+/* The locked-size window: no thick frame and no maximize, so the client stays
+ * exactly the size the player chose and the picture is never stretched. */
+#define FIXED_WINDOW_STYLE (WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN)
 #define ID_SETTINGS 0x1000
 /* WM_SYSCOMMAND carries menu IDs with the low four bits masked, so a system-menu
  * item's ID must leave them zero. */
@@ -86,7 +102,7 @@ int tl_win_obb_ensure(const char *data_dir, const char *exe_dir);
  * same string, so a pinned or Start menu button shows this jump list too. */
 #define PVZ2_APP_USER_MODEL_ID L"io.github.bigsmokeguns.thyme"
 #define PVZ2_REQUEST_WINDOW_CLASS L"PvZ2ThymeRequests"
-#define PVZ2_WINDOW_CLASS L"PvZ2 Thyme"
+#define PVZ2_WINDOW_CLASS L"PvZ2Thyme"
 /* A second start asks the running game to do one of these. */
 #define PVZ2_WM_START_ACTION (WM_APP + 19)
 #define PVZ2_WM_PICK_FILE (WM_APP + 20)
@@ -132,6 +148,7 @@ static void badges_apply_setting(void);
 static int g_layout_w = DESIGN_W, g_layout_h = DESIGN_H;
 static bool g_down;
 static void view_layout(void);
+static void class_icons(WNDCLASSEXW *wc, HINSTANCE inst);
 static void startup_layout_from_window(void);
 static void window_rules_changed(void);
 static char g_exe_dir[MAX_PATH], g_data[MAX_PATH], g_saves[MAX_PATH], g_apk[MAX_PATH], g_egl[MAX_PATH], g_gles[MAX_PATH];
@@ -204,7 +221,7 @@ static DWORD WINAPI launch_game(void *arg)
     atomic_store(&g_driver_ok, ok);
     atomic_store(&g_driver_done, 1);
     tl_log_line("windows: driver startup %s", ok ? "complete" : "FAILED");
-    if (!ok) MessageBoxA(g_hwnd, "PvZ2 Thyme could not start. See pvz2.log in the data folder for details.", "PvZ2 Thyme", MB_ICONERROR);
+    if (!ok) MessageBoxA(g_hwnd, "PvZ2 Thyme 无法启动。详情请查看数据文件夹中的 pvz2.log。", "PvZ2 Thyme", MB_ICONERROR);
     return 0;
 }
 
@@ -490,10 +507,10 @@ static int ensure_system_menu(HMENU menu)
     if (!menu) return 0;
     DWORD error = 0;
     if (GetMenuState(menu, ID_SETTINGS, MF_BYCOMMAND) == (UINT)-1)
-        if (!InsertMenuW(menu, 0, MF_BYPOSITION | MF_STRING, ID_SETTINGS, L"Settings...\tCtrl+,") && !error)
+        if (!InsertMenuW(menu, 0, MF_BYPOSITION | MF_STRING, ID_SETTINGS, L"设置...\tCtrl+,") && !error)
             error = GetLastError();
     if (GetMenuState(menu, ID_CHECK_UPDATES, MF_BYCOMMAND) == (UINT)-1)
-        if (!InsertMenuW(menu, 1, MF_BYPOSITION | MF_STRING, ID_CHECK_UPDATES, L"Check for Updates...") && !error)
+        if (!InsertMenuW(menu, 1, MF_BYPOSITION | MF_STRING, ID_CHECK_UPDATES, L"检查更新...") && !error)
             error = GetLastError();
     if (GetMenuState(menu, ID_SYSTEM_SEPARATOR, MF_BYCOMMAND) == (UINT)-1)
         if (!InsertMenuW(menu, 2, MF_BYPOSITION | MF_SEPARATOR, ID_SYSTEM_SEPARATOR, NULL) && !error)
@@ -587,10 +604,10 @@ static void file_picker_show(picker_request *r)
         if (SUCCEEDED(hr)) hr = dialog->lpVtbl->SetOptions(dialog, options | FOS_FORCEFILESYSTEM |
             FOS_NOCHANGEDIR | FOS_PATHMUSTEXIST | (importing ? FOS_FILEMUSTEXIST : FOS_OVERWRITEPROMPT));
         if (SUCCEEDED(hr)) hr = dialog->lpVtbl->SetTitle(dialog,
-            importing ? L"Import into PvZ2 Thyme" : L"Export from PvZ2 Thyme");
+            importing ? L"导入到 PvZ2 Thyme" : L"从 PvZ2 Thyme 导出");
         if (SUCCEEDED(hr) && !importing) hr = dialog->lpVtbl->SetFileName(dialog, r->suggested);
         if (SUCCEEDED(hr) && r->kind == TL_PVZ2_PICK_IMPORT_ZIP) {
-            COMDLG_FILTERSPEC filter = { L"Quests zip (*.zip)", L"*.zip" };
+            COMDLG_FILTERSPEC filter = { L"任务 zip (*.zip)", L"*.zip" };
             hr = dialog->lpVtbl->SetFileTypes(dialog, 1, &filter);
         }
         tl_log_line("windows: file picker: showing the %s dialog over the game", importing ? "open" : "save");
@@ -618,6 +635,29 @@ static void file_picker_show(picker_request *r)
     free(r);
 }
 
+/* The locked window size changed in Settings: the window's frame follows at once,
+ * so the picture is one-to-one inside it again. Freeing the size puts the thick
+ * frame back and keeps the window's current place. */
+static void fixed_size_applied(void)
+{
+    if (!g_hwnd || g_fullscreen) return;
+    int fixed = g_settings.fixed_width >= 320 && g_settings.fixed_height >= 240;
+    if (IsZoomed(g_hwnd)) ShowWindow(g_hwnd, SW_RESTORE);
+    SetWindowLongPtrW(g_hwnd, GWL_STYLE, (fixed ? FIXED_WINDOW_STYLE : WINDOW_STYLE) | WS_VISIBLE);
+    if (fixed) {
+        RECT frame = { 0, 0, g_settings.fixed_width, g_settings.fixed_height };
+        AdjustWindowRectExForDpi(&frame, FIXED_WINDOW_STYLE, FALSE, 0, GetDpiForWindow(g_hwnd));
+        SetWindowPos(g_hwnd, NULL, 0, 0, frame.right - frame.left, frame.bottom - frame.top,
+                     SWP_NOMOVE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+    } else {
+        SetWindowPos(g_hwnd, NULL, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+    }
+    g_windowed_style = fixed ? FIXED_WINDOW_STYLE : WINDOW_STYLE;
+    tl_log_line("windows: the window size is %s (%dx%d client)",
+                fixed ? "locked" : "free", g_settings.fixed_width, g_settings.fixed_height);
+}
+
 static void settings_applied(void *user, const pvz2_settings *s)
 {
     (void)user;
@@ -625,6 +665,7 @@ static void settings_applied(void *user, const pvz2_settings *s)
      * that checkbox itself changes, not when an unrelated setting is applied. */
     int full_changed = g_start_fullscreen != s->start_fullscreen;
     int shape_changed = g_win_adapt != s->adapt_shape || strcmp(g_win_aspect, s->fixed_aspect) != 0;
+    int size_changed = g_settings.fixed_width != s->fixed_width || g_settings.fixed_height != s->fixed_height;
     g_start_fullscreen = s->start_fullscreen;
     g_settings = *s;
     g_show_keys = s->show_level_keys;
@@ -638,6 +679,7 @@ static void settings_applied(void *user, const pvz2_settings *s)
     pointer_apply_setting();
     /* The window takes a new mode or shape at once; the game keeps the shape it started in. */
     if (shape_changed) window_rules_changed();
+    if (size_changed) fixed_size_applied();
     save_geometry();
     if (full_changed) toggle_fullscreen(g_settings.start_fullscreen ? 1 : 0);
     tl_log_line("windows: the settings are applied; a new mode or aspect reaches the game at the next start (or with the restart button)");
@@ -679,16 +721,16 @@ static void show_fallback_menu(HWND h, int cursor)
     if (!menu) return;
     int maximized = IsZoomed(h) != FALSE;
     int minimized = IsIconic(h) != FALSE;
-    AppendMenuW(menu, MF_STRING, ID_SETTINGS, L"Settings...\tCtrl+,");
-    AppendMenuW(menu, MF_STRING, ID_CHECK_UPDATES, L"Check for Updates...");
+    AppendMenuW(menu, MF_STRING, ID_SETTINGS, L"设置...\tCtrl+,");
+    AppendMenuW(menu, MF_STRING, ID_CHECK_UPDATES, L"检查更新...");
     AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
-    AppendMenuW(menu, MF_STRING | (maximized || minimized ? 0 : MF_GRAYED), SC_RESTORE, L"&Restore");
-    AppendMenuW(menu, MF_STRING | (maximized ? MF_GRAYED : 0), SC_MOVE, L"&Move");
-    AppendMenuW(menu, MF_STRING | (maximized ? MF_GRAYED : 0), SC_SIZE, L"&Size");
-    AppendMenuW(menu, MF_STRING | (minimized ? MF_GRAYED : 0), SC_MINIMIZE, L"Mi&nimize");
-    AppendMenuW(menu, MF_STRING | (maximized || minimized ? MF_GRAYED : 0), SC_MAXIMIZE, L"Ma&ximize");
+    AppendMenuW(menu, MF_STRING | (maximized || minimized ? 0 : MF_GRAYED), SC_RESTORE, L"还原(&R)");
+    AppendMenuW(menu, MF_STRING | (maximized ? MF_GRAYED : 0), SC_MOVE, L"移动(&M)");
+    AppendMenuW(menu, MF_STRING | (maximized ? MF_GRAYED : 0), SC_SIZE, L"大小(&S)");
+    AppendMenuW(menu, MF_STRING | (minimized ? MF_GRAYED : 0), SC_MINIMIZE, L"最小化(&N)");
+    AppendMenuW(menu, MF_STRING | (maximized || minimized ? MF_GRAYED : 0), SC_MAXIMIZE, L"最大化(&X)");
     AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
-    AppendMenuW(menu, MF_STRING, SC_CLOSE, L"&Close\tAlt+F4");
+    AppendMenuW(menu, MF_STRING, SC_CLOSE, L"关闭(&C)\tAlt+F4");
     SetMenuDefaultItem(menu, SC_CLOSE, FALSE);
     int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON,
                              x, y, 0, h, NULL);
@@ -791,7 +833,7 @@ static unsigned long long instance_key(const char *path)
 static int instance_claim(DWORD wait_ms)
 {
     wchar_t name[64];
-    swprintf(name, 64, L"Local\\PvZ2 Thyme-%016llx", g_data_key);
+    swprintf(name, 64, L"Local\\PvZ2Thyme-%016llx", g_data_key);
     g_instance_mutex = CreateMutexW(NULL, TRUE, name);
     if (!g_instance_mutex) {
         tl_log_line("windows: no instance mutex (%lu); starting anyway", GetLastError());
@@ -920,13 +962,13 @@ static void install_jump_list(void)
                 swprintf(args, 2 * MAX_PATH, L"--settings --data \"%ls\"", data);
             else
                 swprintf(args, 2 * MAX_PATH, L"--settings");
-            jump_task(tasks, exe, dir, args, L"Settings...");
+            jump_task(tasks, exe, dir, args, L"设置...");
             if (pvz2_updates_built_in()) {
                 if (g_explicit_data)
                     swprintf(args, 2 * MAX_PATH, L"--check-updates --data \"%ls\"", data);
                 else
                     swprintf(args, 2 * MAX_PATH, L"--check-updates");
-                jump_task(tasks, exe, dir, args, L"Check for Updates...");
+                jump_task(tasks, exe, dir, args, L"检查更新...");
             }
             hr = list->lpVtbl->AddUserTasks(list, (IObjectArray *)tasks);
             if (FAILED(hr)) tl_log_line("windows: no jump list tasks (%08lx)", (unsigned long)hr);
@@ -957,12 +999,12 @@ static void startup_request(int action)
     tl_log_line("windows: startup request queued: %s; showing an acknowledgement while game data is prepared",
                 action == 1 ? "settings" : action == 2 ? "updates" : "the front");
     const wchar_t *text = (g_pending_requests & 3) == 3
-        ? L"Settings and Check for Updates will open when the game data is ready.\nYou can close this message; your requests are remembered."
+        ? L"游戏数据准备好后，将打开\"设置\"和\"检查更新\"。\n你可以关闭此消息；你的请求已被记住。"
         : (g_pending_requests & 1)
-        ? L"Settings will open when the game data is ready.\nYou can close this message; your request is remembered."
+        ? L"游戏数据准备好后，将打开\"设置\"。\n你可以关闭此消息；你的请求已被记住。"
         : (g_pending_requests & 2)
-        ? L"Check for Updates will open when the game data is ready.\nYou can close this message; your request is remembered."
-        : L"This copy is already starting.\nIts game window will open when the game data is ready.";
+        ? L"游戏数据准备好后，将打开\"检查更新\"。\n你可以关闭此消息；你的请求已被记住。"
+        : L"此副本已在启动中。\n游戏数据准备好后，游戏窗口将会打开。";
     SetWindowTextW(g_request_text, text);
     ShowWindow(g_request_window, SW_SHOWNORMAL);
     SetForegroundWindow(g_request_window);
@@ -999,6 +1041,7 @@ static int make_request_window(HINSTANCE inst)
     wc.lpfnWndProc = request_proc;
     wc.hInstance = inst;
     wc.hCursor = LoadCursor(NULL, IDC_ARROW);
+    class_icons(&wc, inst);
     wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
     wc.lpszClassName = PVZ2_REQUEST_WINDOW_CLASS;
     RegisterClassExW(&wc);
@@ -1149,6 +1192,20 @@ static void view_layout(void)
     if (g_starting && sh < DESIGN_H) {
         sh = DESIGN_H;
         sw = (int)((double)vw * (double)sh / (double)vh + 0.5);
+    } else {
+        /* Supersampling (see RENDER_BUDGET_PX): a multiple of the picture, which
+         * ANGLE keeps as the backbuffer and DXGI averages into the window. */
+        int pct = g_render_scale;
+        if (pct <= 0) {
+            pct = 100;
+            while (pct < 200 && (double)vw * (double)vh * (double)(pct + 25) * (double)(pct + 25) / 10000.0 <=
+                                    (double)RENDER_BUDGET_PX)
+                pct += 25;
+        }
+        if (pct > 100) {
+            sh = (int)((double)vh * (double)pct / 100.0 + 0.5);
+            sw = (int)((double)vw * (double)pct / 100.0 + 0.5);
+        }
     }
     if (g_starting && g_surface_locked) {
         /* The game's surface is the size it started with; a window resize
@@ -2751,8 +2808,8 @@ static int g_fit_shown;
 static int g_fit_cx[2], g_fit_cy[2], g_fit_d;
 static int g_fit_hot = -1, g_fit_down = -1, g_fit_tracking;
 static const wchar_t *const g_fit_tips[2] = {
-    L"Restart the game in the window's shape (the game saves first)",
-    L"Trim the black bars (the window takes the game's shape)"
+    L"按窗口形状重新开始游戏（游戏会先自动存档）",
+    L"裁掉黑边（窗口变为游戏画面的形状）"
 };
 
 static int shape_matches(int cw, int ch)
@@ -3378,8 +3435,8 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     case PVZ2_WM_LEVEL_REJECTED:
         toggle_fullscreen(0);
-        MessageBoxW(h, L"Choose a valid JSON level file. The existing level was not changed.",
-                    L"Level Not Imported", MB_OK | MB_ICONWARNING);
+        MessageBoxW(h, L"请选择有效的 JSON 关卡文件。现有关卡未被更改。",
+                    L"未导入关卡", MB_OK | MB_ICONWARNING);
         return 0;
     case WM_APP_POINTER_TICK:
         {
@@ -3508,6 +3565,20 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     return DefWindowProcW(h, msg, wp, lp);
 }
 
+/* The program's own icon: win-manifest.rc links the .ico the build writes from the
+ * game's APK as resource 1. A window class without it gets Windows' generic
+ * application icon in the title bar, in Alt-Tab and on the taskbar -- the exe's
+ * icon is only what Explorer shows for the file. */
+static void class_icons(WNDCLASSEXW *wc, HINSTANCE inst)
+{
+    wc->hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1));
+    wc->hIconSm = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON,
+                                   GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON),
+                                   LR_DEFAULTCOLOR);
+    if (!wc->hIcon) wc->hIcon = (HICON)LoadImageW(NULL, (LPCWSTR)IDI_APPLICATION, IMAGE_ICON, 0, 0, LR_SHARED);
+    if (!wc->hIconSm) wc->hIconSm = wc->hIcon;
+}
+
 static HWND make_window(HINSTANCE inst)
 {
     WNDCLASSEXW wc = { sizeof(wc) };
@@ -3515,6 +3586,7 @@ static HWND make_window(HINSTANCE inst)
     wc.lpfnWndProc = wndproc;
     wc.hInstance = inst;
     wc.hCursor = LoadCursor(NULL, IDC_ARROW);
+    class_icons(&wc, inst);
     wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
     wc.lpszClassName = PVZ2_WINDOW_CLASS;
     RegisterClassExW(&wc);
@@ -3547,12 +3619,44 @@ static HWND make_window(HINSTANCE inst)
         /* A maximized rectangle cannot retain an arbitrary client aspect. */
         maximized = 0;
     }
+    /* A locked window size (Settings' "Window size"): the client is exactly the
+     * size the player chose -- the frame is whatever the fixed style needs around
+     * it -- and it is centred on the monitor it opens on. No thick frame, so no
+     * drag can stretch the picture into another size. */
+    int fixed = g_settings.fixed_width >= 320 && g_settings.fixed_height >= 240;
+    if (fixed) {
+        RECT frame = { 0, 0, g_settings.fixed_width, g_settings.fixed_height };
+        AdjustWindowRectExForDpi(&frame, FIXED_WINDOW_STYLE, FALSE, 0, GetDpiForSystem());
+        int fw = frame.right - frame.left, fh = frame.bottom - frame.top;
+        MONITORINFO mi = { .cbSize = sizeof(mi) };
+        HMONITOR mon = monitor_for(&wr);
+        if (GetMonitorInfoW(mon, &mi)) {
+            wr.left = mi.rcWork.left + ((mi.rcWork.right - mi.rcWork.left) - fw) / 2;
+            wr.top = mi.rcWork.top + ((mi.rcWork.bottom - mi.rcWork.top) - fh) / 2;
+        }
+        wr.right = wr.left + fw;
+        wr.bottom = wr.top + fh;
+        maximized = 0;
+    }
     g_windowed_placement = (WINDOWPLACEMENT){ .length = sizeof(WINDOWPLACEMENT) };
     g_windowed_placement.showCmd = maximized ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
     g_windowed_placement.rcNormalPosition = wr;
-    g_windowed_style = WINDOW_STYLE;
+    g_windowed_style = fixed ? FIXED_WINDOW_STYLE : WINDOW_STYLE;
 
     HWND parent;
+    /* Supersampling, if the player asked for a particular amount: [display]
+     * renderScale, percent, 100 = the picture as it is, 0 = as much as the budget
+     * allows (the default). TL_PVZ2_RENDER_SCALE does the same for one run. */
+    {
+        const char *env = getenv("TL_PVZ2_RENDER_SCALE");
+        int pct = env && *env ? atoi(env) : (int)GetPrivateProfileIntA("display", "renderScale", 0, g_settings_path);
+        if (pct < 50 || pct > 300) pct = 0;
+        g_render_scale = pct;
+        if (pct > 0)
+            tl_log_line("windows: the game draws at %d%% of the picture (renderScale)", pct);
+        else
+            tl_log_line("windows: the game draws as large as the %u-pixel budget allows (100%% is the picture)", RENDER_BUDGET_PX);
+    }
     if (GetPrivateProfileIntA("window", "fullScreenState", g_start_fullscreen, g_settings_path)) {
         HMONITOR mon = monitor_for(&wr);
         MONITORINFO mi = { .cbSize = sizeof(mi) };
@@ -3568,7 +3672,7 @@ static HWND make_window(HINSTANCE inst)
         }
     }
     g_fullscreen = 0;
-    parent = CreateWindowExW(0, wc.lpszClassName, L"PvZ2 Thyme", WINDOW_STYLE,
+    parent = CreateWindowExW(0, wc.lpszClassName, L"PvZ2 Thyme", g_windowed_style,
                              wr.left, wr.top, wr.right - wr.left, wr.bottom - wr.top,
                              NULL, NULL, inst, NULL);
     if (parent) { g_hwnd = parent; startup_layout_from_window(); make_view(inst); make_badge_window(inst); }
@@ -3600,18 +3704,18 @@ static int translation_needed(void)
 static void progress_estimate_text(wchar_t *out, size_t n, int valid, double seconds)
 {
     if (!valid || seconds > 1800.0) {
-        wcsncpy(out, L"estimating...", n);
+        wcsncpy(out, L"正在估算…", n);
         out[n - 1] = 0;
         return;
     }
     if (seconds < 60.0) {
-        wcsncpy(out, L"less than a minute left", n);
+        wcsncpy(out, L"剩余不到 1 分钟", n);
         out[n - 1] = 0;
         return;
     }
     int minutes = (int)((seconds + 30.0) / 60.0);
     if (minutes < 1) minutes = 1;
-    swprintf(out, n, L"about %d minute%s left", minutes, minutes == 1 ? L"" : L"s");
+    swprintf(out, n, L"大约还剩 %d 分钟", minutes);
 }
 
 static void progress_tick(HWND h)
@@ -3633,7 +3737,7 @@ static void progress_tick(HWND h)
     }
     if (!g_progress_bar || !g_progress_status) return;
     if (weight_total == 0) {
-        SetWindowTextW(g_progress_status, L"Starting...");
+        SetWindowTextW(g_progress_status, L"正在启动…");
         return;
     }
     if (!g_progress_samples_start) g_progress_samples_start = now;
@@ -3686,7 +3790,7 @@ static void progress_tick(HWND h)
         }
     }
     wchar_t estimate[96], number[32], status[160];
-    if (weight_done >= weight_total) wcscpy(estimate, L"Finishing up...");
+    if (weight_done >= weight_total) wcscpy(estimate, L"正在收尾…");
     else progress_estimate_text(estimate, 96, estimate_valid, g_progress_estimate);
     if (percent < 10.0) swprintf(number, 32, L"%.1f%%", percent);
     else swprintf(number, 32, L"%.0f%%", percent);
@@ -3724,25 +3828,23 @@ static LRESULT CALLBACK progress_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         if (!dpi) dpi = GetDpiForWindow(h);
         if (!dpi) dpi = GetDpiForSystem();
         int margin = MulDiv(20, dpi, 96), width = MulDiv(520, dpi, 96);
-        HWND title = CreateWindowExW(0, L"STATIC", L"Getting the game ready for your PC",
+        HWND title = CreateWindowExW(0, L"STATIC", L"正在为你的电脑准备游戏",
                                      WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX,
                                      margin, MulDiv(16, dpi, 96), width, MulDiv(28, dpi, 96), h, NULL,
                                      GetModuleHandleW(NULL), NULL);
         HWND body = CreateWindowExW(0, L"STATIC",
                                     g_progress_update
-                                    ? L"The game was updated, so the step that translates it for your PC runs again "
-                                      L"for the parts that changed. It takes a moment, and the game starts by itself "
-                                      L"when it is done."
-                                    : L"Plants vs. Zombies 2 was made for phones, which use a different kind of "
-                                      L"processor than your PC. This one-time step translates the game so your PC can "
-                                      L"run it. It takes a moment and won't happen again.",
+                                    ? L"游戏已更新，因此会针对有变化的部分重新执行翻译步骤。"
+                                      L"需要一点时间，完成后游戏会自动启动。"
+                                    : L"《植物大战僵尸 2》是为手机设计的，手机使用的处理器与你的电脑不同。"
+                                      L"这个一次性的步骤会把游戏翻译成你的电脑可以运行的形式。只需片刻，且不会再次发生。",
                                     WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX,
                                     margin, MulDiv(48, dpi, 96), width, MulDiv(86, dpi, 96), h, NULL,
                                     GetModuleHandleW(NULL), NULL);
         g_progress_bar = CreateWindowExW(0, PROGRESS_CLASSW, NULL, WS_CHILD | WS_VISIBLE | PBS_SMOOTH,
                                          margin, MulDiv(144, dpi, 96), width, MulDiv(20, dpi, 96), h, NULL,
                                          GetModuleHandleW(NULL), NULL);
-        g_progress_status = CreateWindowExW(0, L"STATIC", L"Starting...", WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX,
+        g_progress_status = CreateWindowExW(0, L"STATIC", L"正在启动…", WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX,
                                             margin, MulDiv(172, dpi, 96), width, MulDiv(22, dpi, 96), h, NULL,
                                             GetModuleHandleW(NULL), NULL);
         SendMessageW(title, WM_SETFONT, (WPARAM)g_progress_title_font, TRUE);
@@ -3824,6 +3926,7 @@ static void show_progress_window(HINSTANCE inst)
     wc.hCursor = LoadCursor(NULL, IDC_ARROW);
     wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
     wc.lpszClassName = L"PvZ2ThymePrepare";
+    class_icons(&wc, inst);
     RegisterClassExW(&wc);
 
     UINT dpi = g_hwnd ? GetDpiForWindow(g_hwnd) : 0;
@@ -4086,7 +4189,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
         if (g_relaunch) return 0;
         set_app_id();
         if (!instance_send(start_action))
-            MessageBoxW(NULL, L"This copy is already starting, but has not answered yet.\nPlease try its taskbar action again in a moment.",
+            MessageBoxW(NULL, L"此副本已在启动中，但尚未响应。\n请稍后再试一次任务栏操作。",
                         L"PvZ2 Thyme", MB_OK | MB_ICONINFORMATION);
         return 0;
     }

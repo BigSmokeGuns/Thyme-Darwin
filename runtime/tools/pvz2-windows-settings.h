@@ -27,6 +27,8 @@ typedef struct {
     int confirm_quit;
     int adapt_shape;      /* 1: the game starts in the window's shape (4:3 to 21:9) */
     char fixed_aspect[16]; /* display, game, or one of the named ratios */
+    int fixed_width;      /* the window's client size when it is locked, 0 = any size */
+    int fixed_height;
     int show_level_keys;  /* 1: draw the key on each control in a live level */
     int plant_on_press;   /* 1: complete a keyboard-picked seed or shovel click on down */
     int show_cursor_plant; /* 1: draw the selected plant and its cross at the pointer */

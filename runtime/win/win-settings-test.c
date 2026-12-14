@@ -62,6 +62,20 @@ int main(void)
     WritePrivateProfileStringA("keys", "plantOnPress", "9", path);
     pvz2_settings_load(path, &s);
     CHECK(!s.plant_on_press);
+    /* A locked window size: both sides or neither -- a one-sided value is no lock. */
+    CHECK(!s.fixed_width && !s.fixed_height);
+    WritePrivateProfileStringA("window", "fixedWidth", "1920", path);
+    WritePrivateProfileStringA("window", "fixedHeight", "1080", path);
+    pvz2_settings_load(path, &s);
+    CHECK(s.fixed_width == 1920 && s.fixed_height == 1080);
+    WritePrivateProfileStringA("window", "fixedHeight", "0", path);
+    pvz2_settings_load(path, &s);
+    CHECK(!s.fixed_width && !s.fixed_height);
+    s.fixed_width = 2560;
+    s.fixed_height = 1440;
+    pvz2_settings_save(path, &s);
+    pvz2_settings_load(path, &s);
+    CHECK(s.fixed_width == 2560 && s.fixed_height == 1440);
     pvz2_settings_save(path, &s);
     pvz2_settings_load(path, &s);
     CHECK(!s.plant_on_press);

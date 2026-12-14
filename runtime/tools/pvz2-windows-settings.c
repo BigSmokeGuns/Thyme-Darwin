@@ -99,6 +99,14 @@ void pvz2_settings_load(const char *path, pvz2_settings *s)
     int known = 0;
     for (int i = 0; i < 7; i++) if (!strcmp(valid[i], s->fixed_aspect)) known = 1;
     if (!known) snprintf(s->fixed_aspect, sizeof(s->fixed_aspect), "display");
+    /* A locked window size: both sides present and plausible is a lock, anything
+     * else (missing, zero, one-sided) is the default of any size. */
+    s->fixed_width = ini_int(path, "window", "fixedWidth", 0);
+    s->fixed_height = ini_int(path, "window", "fixedHeight", 0);
+    if (s->fixed_width < 320 || s->fixed_width > 7680 || s->fixed_height < 240 || s->fixed_height > 4320) {
+        s->fixed_width = 0;
+        s->fixed_height = 0;
+    }
     s->show_level_keys = ini_int(path, "keys", "showLevelKeys", d.show_level_keys);
     s->plant_on_press = ini_int(path, "keys", "plantOnPress", d.plant_on_press) == 1;
     s->automatic_updates = ini_int(path, "updates", "automaticChecks", d.automatic_updates) != 0;
@@ -131,6 +139,13 @@ int pvz2_settings_save(const char *path, const pvz2_settings *s)
     WritePrivateProfileStringA("window", "resizeMode", s->adapt_shape ? "Adapt" : "Fixed", path);
     WritePrivateProfileStringA("window", "fixedAspect", s->fixed_aspect, path);
     WritePrivateProfileStringA("window", "adaptShape", s->adapt_shape ? "1" : "0", path);
+    {
+        char size[24];
+        snprintf(size, sizeof(size), "%d", s->fixed_width);
+        WritePrivateProfileStringA("window", "fixedWidth", size, path);
+        snprintf(size, sizeof(size), "%d", s->fixed_height);
+        WritePrivateProfileStringA("window", "fixedHeight", size, path);
+    }
     WritePrivateProfileStringA("keys", "showLevelKeys", s->show_level_keys ? "1" : "0", path);
     WritePrivateProfileStringA("keys", "plantOnPress", s->plant_on_press ? "1" : "0", path);
     WritePrivateProfileStringA("updates", "automaticChecks", s->automatic_updates ? "1" : "0", path);
@@ -211,18 +226,18 @@ static const char *owner_name(const pvz2_settings *s, const char *name)
     for (int i = 0; i < PVZ2_SLOT_COUNT; i++) {
         static char label[32];
         if (s->slot[i][0] && _stricmp(s->slot[i], name) == 0) {
-            snprintf(label, sizeof(label), "seed packet %d", i + 1);
+            snprintf(label, sizeof(label), "种子包 %d", i + 1);
             return label;
         }
     }
-    if (s->shovel[0] && _stricmp(s->shovel, name) == 0) return "the shovel";
-    if (s->fast_forward[0] && _stricmp(s->fast_forward, name) == 0) return "fast-forward";
-    if (s->plant_food[0] && _stricmp(s->plant_food, name) == 0) return "plant food";
-    if (s->collect_sun[0] && _stricmp(s->collect_sun, name) == 0) return "collecting suns";
+    if (s->shovel[0] && _stricmp(s->shovel, name) == 0) return "铲子";
+    if (s->fast_forward[0] && _stricmp(s->fast_forward, name) == 0) return "快进";
+    if (s->plant_food[0] && _stricmp(s->plant_food, name) == 0) return "植物食物";
+    if (s->collect_sun[0] && _stricmp(s->collect_sun, name) == 0) return "收集阳光";
     for (int i = 0; i < PVZ2_POWERUP_COUNT; i++)
         if (s->powerup[i][0] && _stricmp(s->powerup[i], name) == 0) {
             static char label[32];
-            snprintf(label, sizeof(label), "power-up %d", i + 1);
+            snprintf(label, sizeof(label), "强化道具 %d", i + 1);
             return label;
         }
     return NULL;
@@ -265,6 +280,11 @@ const char *pvz2_settings_key_owner(const pvz2_settings *s, const char *name)
 #define ID_DISCORD_PRESENCE 220
 #define ID_DISCORD_GROUP 221
 #define ID_DISCORD_FOOTER 222
+#define ID_SIZE_LABEL    223
+#define ID_SIZE_COMBO    224
+#define ID_SIZE_W        225
+#define ID_SIZE_H        226
+#define ID_SIZE_X        227
 
 #define ID_RESTORE       300
 #define ID_APPLY         301
@@ -374,11 +394,11 @@ static HWND add_page(HWND parent, int x, int y, int w, int h, int id)
 static const wchar_t *field_label(int field)
 {
     static const wchar_t *labels[FIELD_COUNT] = {
-        L"Seed packet 1", L"Seed packet 2", L"Seed packet 3", L"Seed packet 4",
-        L"Seed packet 5", L"Seed packet 6", L"Seed packet 7", L"Seed packet 8",
-        L"Seed packet 9", L"Seed packet 10",
-        L"Shovel", L"Plant food", L"Fast-forward",
-        L"Power-up 1", L"Power-up 2", L"Power-up 3", L"Collect sun, coins, gems and plant food"
+        L"种子包 1", L"种子包 2", L"种子包 3", L"种子包 4",
+        L"种子包 5", L"种子包 6", L"种子包 7", L"种子包 8",
+        L"种子包 9", L"种子包 10",
+        L"铲子", L"植物食物", L"快进",
+        L"强化道具 1", L"强化道具 2", L"强化道具 3", L"收集阳光、金币、宝石与植物食物"
     };
     return labels[field];
 }
@@ -394,7 +414,7 @@ static void field_get(int field, char *out, size_t n)
     else if (field == FIELD_POWERUP1) v = g_pending.powerup[0];
     else if (field == FIELD_POWERUP2) v = g_pending.powerup[1];
     else if (field == FIELD_POWERUP3) v = g_pending.powerup[2];
-    snprintf(out, n, "%s", v && *v ? v : "None");
+    snprintf(out, n, "%s", v && *v ? v : "无");
 }
 
 static char *field_value(int field)
@@ -438,7 +458,7 @@ static LRESULT CALLBACK keyfield_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp,
     case WM_LBUTTONDOWN:
         if (field >= 0 && g_capture < 0) {
             g_capture = field;
-            SetWindowTextW(h, L"Press a key...");
+            SetWindowTextW(h, L"请按一个键…");
             SetFocus(h);
         }
         return 0;
@@ -468,8 +488,8 @@ static LRESULT CALLBACK keyfield_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp,
         if (own) snprintf(own, PVZ2_KEY_NAME_MAX, "%s", old);
         if (owner) {
             char text[160];
-            snprintf(text, sizeof(text), "The key %s is already used for %s.\nChoose another key.", name, owner);
-            MessageBoxA(g_self, text, "PvZ2 Thyme Settings", MB_ICONINFORMATION | MB_OK);
+            snprintf(text, sizeof(text), "按键 %s 已被「%s」占用。\n请换一个键。", name, owner);
+            MessageBoxA(g_self, text, "PvZ2 Thyme 设置", MB_ICONINFORMATION | MB_OK);
             return 0;
         }
         field_set(field, name);
@@ -498,11 +518,11 @@ static void key_row(HWND page, int field, int x, int y, int label_w, int key_w)
 
 static void build_keyboard_page(HWND p)
 {
-    add_ruled(p, L"BUTTON", L"Seed packets", BS_GROUPBOX, 10, 8, 500, 168, 0, W_FULL, 0);
+    add_ruled(p, L"BUTTON", L"种子包", BS_GROUPBOX, 10, 8, 500, 168, 0, W_FULL, 0);
     /* Two columns of five: packets 1-5 at the left, 6-10 at the right. */
     for (int i = 0; i < PVZ2_SLOT_COUNT; i++)
         key_row(p, FIELD_SLOT0 + i, i < 5 ? 22 : 272, 32 + (i % 5) * 26, 96, 56);
-    add_ruled(p, L"BUTTON", L"Controls", BS_GROUPBOX, 10, 182, 500, 172, 0, W_FULL, 0);
+    add_ruled(p, L"BUTTON", L"操作", BS_GROUPBOX, 10, 182, 500, 172, 0, W_FULL, 0);
     key_row(p, FIELD_SHOVEL, 22, 206, 96, 56);
     key_row(p, FIELD_PLANT_FOOD, 22, 234, 96, 56);
     key_row(p, FIELD_FAST_FORWARD, 22, 262, 96, 56);
@@ -510,10 +530,10 @@ static void build_keyboard_page(HWND p)
     key_row(p, FIELD_POWERUP2, 272, 234, 96, 56);
     key_row(p, FIELD_POWERUP3, 272, 262, 96, 56);
     key_row(p, FIELD_COLLECT_SUN, 22, 320, 346, 100);
-    add_ruled(p, L"STATIC", L"Click a key field and press the key you want: letters, digits, punctuation, Space, Tab, the arrows or F1–F12. Esc cancels, Delete clears. A key can only belong to one shortcut.",
+    add_ruled(p, L"STATIC", L"点击按键框，然后按下想要的键：字母、数字、标点、空格、Tab、方向键或 F1–F12。Esc 取消，Delete 清除。一个键只能属于一个快捷键。",
               0, 22, 364, 476, 48, 0, W_FULL, 204);
     /* At the right, and at the foot of the page when the page is taller. */
-    add_ruled(p, L"BUTTON", L"Restore defaults", BS_PUSHBUTTON, 390, 418, 120, 26, ID_RESTORE,
+    add_ruled(p, L"BUTTON", L"恢复默认", BS_PUSHBUTTON, 390, 418, 120, 26, ID_RESTORE,
               A_RIGHT | A_BOTTOM, 0);
 }
 
@@ -529,32 +549,32 @@ static void pointer_page_label(void)
 
 static void build_pointer_page(HWND p)
 {
-    add_ruled(p, L"BUTTON", L"Playing", BS_GROUPBOX, 10, 8, 500, 116, 0, W_FULL, 0);
-    HWND keys = add(p, L"BUTTON", L"Show keys in levels", BS_AUTOCHECKBOX, 24, 30, 440, 22, ID_SHOW_KEYS);
+    add_ruled(p, L"BUTTON", L"游戏中", BS_GROUPBOX, 10, 8, 500, 116, 0, W_FULL, 0);
+    HWND keys = add(p, L"BUTTON", L"在关卡中显示按键", BS_AUTOCHECKBOX, 24, 30, 440, 22, ID_SHOW_KEYS);
     SendMessageW(keys, BM_SETCHECK, g_pending.show_level_keys ? BST_CHECKED : BST_UNCHECKED, 0);
-    add_ruled(p, L"STATIC", L"“Show keys in levels” writes the key that works each control on its corner, in the game's own font (seed packets, shovel, fast-forward, plant food and the level's power-ups); it is on by default.",
+    add_ruled(p, L"STATIC", L"「在关卡中显示按键」会在每个控件的角落标出对应按键，用游戏自带的字体绘制（种子包、铲子、快进、植物食物和关卡强化道具）；默认开启。",
               0, 24, 60, 460, 54, 0, W_FULL, 220);
-    add_ruled(p, L"BUTTON", L"The pointer", BS_GROUPBOX, 10, 134, 500, 176, 0, W_FULL, 0);
-    HWND show = add(p, L"BUTTON", L"Show the selected plant at the pointer", BS_AUTOCHECKBOX,
+    add_ruled(p, L"BUTTON", L"指针", BS_GROUPBOX, 10, 134, 500, 176, 0, W_FULL, 0);
+    HWND show = add(p, L"BUTTON", L"在指针处显示选中的植物", BS_AUTOCHECKBOX,
                     24, 158, 440, 22, ID_SHOW_CURSOR);
     SendMessageW(show, BM_SETCHECK, g_pending.show_cursor_plant ? BST_CHECKED : BST_UNCHECKED, 0);
-    add(p, L"STATIC", L"Cross brightness", 0, 24, 206, 140, 20, 0);
+    add(p, L"STATIC", L"十字标记亮度", 0, 24, 206, 140, 20, 0);
     /* The slider takes the extra width; its percentage stays at the right. */
     HWND bar = add_ruled(p, L"msctls_trackbar32", L"", TBS_HORZ | TBS_NOTICKS,
                          180, 200, 220, 32, ID_CROSS_BRIGHTNESS, W_FULL, 0);
     SendMessageW(bar, TBM_SETRANGE, TRUE, MAKELONG(0, 100));
     SendMessageW(bar, TBM_SETPOS, TRUE, g_pending.cursor_cross_brightness);
     add_ruled(p, L"STATIC", L"", 0, 410, 206, 60, 20, ID_CROSS_VALUE, A_RIGHT, 0);
-    add_ruled(p, L"STATIC", L"The plant, shovel or plant food in your hand follows the pointer, as it would under your finger, and a cross marks the tile it will land on; the cross hides where a plant cannot go. “Cross brightness” sets how bright the cross is: 45% by default.",
+    add_ruled(p, L"STATIC", L"手中的植物、铲子或植物食物会跟随指针，就像在手指下一样，十字标记指出它将落下的格子；不能种植的地方不显示十字。「十字标记亮度」决定十字的亮度，默认 45%。",
               0, 24, 238, 460, 60, 0, W_FULL, 220);
-    add_ruled(p, L"BUTTON", L"Key-picked seeds and shovel", BS_GROUPBOX, 10, 320, 500, 112, 0, W_FULL, 0);
-    add(p, L"STATIC", L"Plant on:", 0, 24, 346, 120, 22, 0);
+    add_ruled(p, L"BUTTON", L"键盘选种子与铲子", BS_GROUPBOX, 10, 320, 500, 112, 0, W_FULL, 0);
+    add(p, L"STATIC", L"种植时机：", 0, 24, 346, 120, 22, 0);
     HWND plant = add(p, L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL,
                      180, 342, 160, 100, ID_PLANT_ON);
-    SendMessageW(plant, CB_ADDSTRING, 0, (LPARAM)L"Release");
-    SendMessageW(plant, CB_ADDSTRING, 0, (LPARAM)L"Press");
+    SendMessageW(plant, CB_ADDSTRING, 0, (LPARAM)L"松开时");
+    SendMessageW(plant, CB_ADDSTRING, 0, (LPARAM)L"按下时");
     SendMessageW(plant, CB_SETCURSEL, g_pending.plant_on_press, 0);
-    add_ruled(p, L"STATIC", L"Release is the default. Press uses the click immediately after a keyboard pick; dragging from a seed packet is unchanged.",
+    add_ruled(p, L"STATIC", L"默认是松开时。按下时会在键盘选好后立刻用点击种植；从种子包拖动不受影响。",
               0, 24, 376, 460, 42, 0, W_FULL, 220);
     pointer_page_label();
 
@@ -567,8 +587,8 @@ static void mode_refresh(HWND p)
     ShowWindow(GetDlgItem(p, ID_ASPECT), g_pending.adapt_shape ? SW_HIDE : SW_SHOW);
     ShowWindow(GetDlgItem(p, ID_ASPECT_LABEL), g_pending.adapt_shape ? SW_HIDE : SW_SHOW);
     SetWindowTextW(GetDlgItem(p, ID_MODE_FOOTER), g_pending.adapt_shape ?
-        L"The window takes any shape from 4:3 to 2.4:1, and the game starts in the window's shape. The game lays a screen out once, so after you change the shape the picture keeps its old one, with bars: \u21BB restarts the game in the new shape (it saves first), \u2715 trims the black bars. Experimental." :
-        L"The window keeps one shape and the game fills it, at any size. A new shape takes effect when the game restarts: \u21BB in the corner does that now (it saves first), \u2715 trims the black bars and keeps the window in the current shape until the next start. \u201CCurrent display\u201D is the shape of the display the game is on, so full screen has no bars.");
+        L"窗口可以是 4:3 到 2.4:1 之间的任意形状，游戏按窗口形状开局。游戏只排版一次，改形状后画面会保持旧形状、带黑边：\u21BB 会存档并按新形状重启，\u2715 裁掉黑边。实验性功能。「窗口大小」把窗口锁定为所填像素数，画面一一对应、绝不拉伸变形；「可调」保留可拖拽的边框。" :
+        L"窗口保持一种形状，游戏填满它，大小随意。新形状要等游戏重启才生效：点角落的 \u21BB 立刻重启（先存档），\u2715 裁掉黑边并保持当前形状到下次启动。「当前显示器」是游戏所在显示器的形状，全屏时没有黑边。「窗口大小」把窗口锁定为所填像素数，画面一一对应、绝不拉伸变形；「可调」保留可拖拽的边框。");
     /* The footer's height and the rows below it follow its wrapped text, which
      * the page layout measures at the page's current width. */
     SendMessageW(p, WM_SIZE, SIZE_RESTORED, 0);
@@ -600,12 +620,21 @@ static void general_vertical(HWND p, int dw)
     SelectObject(dc, old);
     ReleaseDC(p, dc);
     int dpi = (int)GetDpiForWindow(g_self);
-    int y = g_pending.adapt_shape ? 72 : 112;
+    /* The size row takes the slot the footer used to have (the aspect row's
+     * slot in Fixed mode, the free one under Mode in Adapt), and the footer
+     * follows it. */
+    int size_y = g_pending.adapt_shape ? 72 : 112;
+    int y = size_y + 40;
     int height = (measured.bottom * 96 + dpi - 1) / dpi;      /* back to 96-dpi units */
     int bottom = y + height + 16;
     footer->y = y;
     footer->ht = height;
     item *it;
+    if ((it = item_of(GENERAL, ID_SIZE_LABEL))) it->y = size_y + 6;
+    if ((it = item_of(GENERAL, ID_SIZE_COMBO))) it->y = size_y;
+    if ((it = item_of(GENERAL, ID_SIZE_X))) it->y = size_y + 6;
+    if ((it = item_of(GENERAL, ID_SIZE_W))) it->y = size_y + 2;
+    if ((it = item_of(GENERAL, ID_SIZE_H))) it->y = size_y + 2;
     if ((it = item_of(GENERAL, ID_WINDOW_GROUP))) { it->y = 8; it->ht = bottom - 8; }
     if ((it = item_of(GENERAL, ID_START_FULL))) it->y = bottom + 20;
     if ((it = item_of(GENERAL, ID_CONFIRM_QUIT))) it->y = bottom + 62;
@@ -615,13 +644,63 @@ static void general_vertical(HWND p, int dw)
     if ((it = item_of(GENERAL, ID_DISCORD_FOOTER))) it->y = bottom + 214;
 }
 
+/* The locked window sizes the list offers: 0x0 is "any size", the rest are
+ * whole pixels of the window's client area. Custom keeps whatever the two
+ * fields say. */
+static const struct { int w, h; } g_size_presets[] = {
+    { 0, 0 }, { 1280, 720 }, { 1600, 900 }, { 1920, 1080 }, { 2560, 1440 }
+};
+#define SIZE_PRESET_COUNT ((int)(sizeof(g_size_presets) / sizeof(g_size_presets[0])))
+#define SIZE_CUSTOM       SIZE_PRESET_COUNT
+
+/* The fields and the list agree with g_pending: a preset fills the fields, a
+ * lock that is none of them is Custom with its own numbers, and no lock at all
+ * greys the fields out. */
+static void size_refresh(HWND p)
+{
+    HWND combo = GetDlgItem(p, ID_SIZE_COMBO);
+    HWND ew = GetDlgItem(p, ID_SIZE_W), eh = GetDlgItem(p, ID_SIZE_H);
+    if (!combo || !ew || !eh) return;
+    int sel = 0;
+    for (int i = 1; i < SIZE_PRESET_COUNT; i++)
+        if (g_pending.fixed_width == g_size_presets[i].w && g_pending.fixed_height == g_size_presets[i].h)
+            sel = i;
+    if (g_pending.fixed_width > 0 && sel == 0) sel = SIZE_CUSTOM;
+    SendMessageW(combo, CB_SETCURSEL, sel, 0);
+    wchar_t num[16];
+    if (g_pending.fixed_width > 0) {
+        swprintf(num, 16, L"%d", g_pending.fixed_width);
+        SetWindowTextW(ew, num);
+        swprintf(num, 16, L"%d", g_pending.fixed_height);
+        SetWindowTextW(eh, num);
+    } else {
+        SetWindowTextW(ew, L"");
+        SetWindowTextW(eh, L"");
+    }
+    EnableWindow(ew, g_pending.fixed_width > 0);
+    EnableWindow(eh, g_pending.fixed_width > 0);
+}
+
+static void size_fields_read(HWND p)
+{
+    wchar_t buf[16];
+    GetWindowTextW(GetDlgItem(p, ID_SIZE_W), buf, 16);
+    int w = _wtoi(buf);
+    GetWindowTextW(GetDlgItem(p, ID_SIZE_H), buf, 16);
+    int h = _wtoi(buf);
+    if (w >= 320 && w <= 7680 && h >= 240 && h <= 4320) {
+        g_pending.fixed_width = w;
+        g_pending.fixed_height = h;
+    }
+}
+
 static void build_general_page(HWND p)
 {
-    add_ruled(p, L"BUTTON", L"Window", BS_GROUPBOX, 10, 8, 500, 242, ID_WINDOW_GROUP, W_FULL, 0);
-    add(p, L"STATIC", L"Mode", 0, 24, 36, 120, 22, 0);
-    add(p, L"BUTTON", L"Fixed", BS_AUTORADIOBUTTON | WS_GROUP, 180, 32, 100, 24, ID_FIXED_SHAPE);
-    add(p, L"BUTTON", L"Adapt", BS_AUTORADIOBUTTON, 292, 32, 100, 24, ID_ADAPT_SHAPE);
-    add(p, L"STATIC", L"Aspect ratio", 0, 24, 78, 140, 22, ID_ASPECT_LABEL);
+    add_ruled(p, L"BUTTON", L"窗口", BS_GROUPBOX, 10, 8, 500, 242, ID_WINDOW_GROUP, W_FULL, 0);
+    add(p, L"STATIC", L"模式", 0, 24, 36, 120, 22, 0);
+    add(p, L"BUTTON", L"固定", BS_AUTORADIOBUTTON | WS_GROUP, 180, 32, 100, 24, ID_FIXED_SHAPE);
+    add(p, L"BUTTON", L"自适应", BS_AUTORADIOBUTTON, 292, 32, 100, 24, ID_ADAPT_SHAPE);
+    add(p, L"STATIC", L"画面比例", 0, 24, 78, 140, 22, ID_ASPECT_LABEL);
     /* The list grows with the window, but not past a width that reads well. */
     HWND combo = add_ruled(p, WC_COMBOBOXW, L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP,
                            180, 72, 302, 240, ID_ASPECT, W_FULL, 150);
@@ -634,26 +713,42 @@ static void build_general_page(HWND p)
     swprintf(shape, 32, L"%.2f:1", a);
     for (int i = 0; i < 5; i++)
         if (a / ratios[i] > .985 && a / ratios[i] < 1.015) swprintf(shape, 32, L"%ls", ratio_names[i]);
-    swprintf(display, 80, L"Current display (%ls)", shape);
-    const wchar_t *names[] = { display, L"The game's own (2.17:1)", L"────────────────", L"16:9", L"16:10", L"3:2", L"4:3", L"21:9" };
+    swprintf(display, 80, L"当前显示器（%ls）", shape);
+    const wchar_t *names[] = { display, L"游戏原生（2.17:1）", L"────────────────", L"16:9", L"16:10", L"3:2", L"4:3", L"21:9" };
     for (int i = 0; i < 8; i++) {
         SendMessageW(combo, CB_ADDSTRING, 0, (LPARAM)names[i]);
         if (!strcmp(g_aspect_tags[i], g_pending.fixed_aspect)) SendMessageW(combo, CB_SETCURSEL, i, 0);
     }
+    /* The locked window size: a preset, or the two fields for one of your own.
+     * general_vertical moves the row under Mode in Adapt mode, where the aspect
+     * row is hidden. */
+    add(p, L"STATIC", L"窗口大小", 0, 24, 118, 140, 22, ID_SIZE_LABEL);
+    HWND size = add(p, WC_COMBOBOXW, L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP,
+                    180, 112, 158, 240, ID_SIZE_COMBO);
+    const wchar_t *size_names[] = {
+        L"可调（任意大小）", L"1280 × 720", L"1600 × 900",
+        L"1920 × 1080", L"2560 × 1440", L"自定义…"
+    };
+    for (int i = 0; i <= SIZE_CUSTOM; i++)
+        SendMessageW(size, CB_ADDSTRING, 0, (LPARAM)size_names[i]);
+    add(p, L"EDIT", L"", WS_BORDER | ES_CENTER | ES_NUMBER, 344, 114, 48, 22, ID_SIZE_W);
+    add(p, L"STATIC", L"×", 0, 394, 118, 12, 22, ID_SIZE_X);
+    add(p, L"EDIT", L"", WS_BORDER | ES_CENTER | ES_NUMBER, 408, 114, 48, 22, ID_SIZE_H);
+    size_refresh(p);
     add_ruled(p, L"STATIC", L"", 0, 24, 120, 460, 112, ID_MODE_FOOTER, W_FULL, 220);
-    HWND full = add(p, L"BUTTON", L"Start in full screen", BS_AUTOCHECKBOX, 24, 276, 440, 24, ID_START_FULL);
+    HWND full = add(p, L"BUTTON", L"启动时全屏", BS_AUTOCHECKBOX, 24, 276, 440, 24, ID_START_FULL);
     SendMessageW(full, BM_SETCHECK, g_pending.start_fullscreen ? BST_CHECKED : BST_UNCHECKED, 0);
-    HWND confirm = add(p, L"BUTTON", L"Ask before quitting", BS_AUTOCHECKBOX, 24, 318, 440, 24, ID_CONFIRM_QUIT);
+    HWND confirm = add(p, L"BUTTON", L"退出前确认", BS_AUTOCHECKBOX, 24, 318, 440, 24, ID_CONFIRM_QUIT);
     SendMessageW(confirm, BM_SETCHECK, g_pending.confirm_quit ? BST_CHECKED : BST_UNCHECKED, 0);
-    add_ruled(p, L"STATIC", L"Closing the window or pressing Alt+F4 saves and quits. To pause and keep your place instead, minimize. Quitting asks first when this is on.",
+    add_ruled(p, L"STATIC", L"关窗口或按 Alt+F4 会存档并退出。想暂停并保留进度就最小化。开启此项后，退出前会先询问。",
               0, 24, 354, 460, 58, ID_QUIT_FOOTER, W_FULL, 220);
     /* Last on General, as on the Mac; general_vertical places it under the
      * quit footer. */
     add_ruled(p, L"BUTTON", L"Discord", BS_GROUPBOX, 10, 424, 500, 82, ID_DISCORD_GROUP, W_FULL, 0);
-    HWND discord = add(p, L"BUTTON", L"Show my activity on Discord", BS_AUTOCHECKBOX,
+    HWND discord = add(p, L"BUTTON", L"在 Discord 上显示我的活动", BS_AUTOCHECKBOX,
                        24, 446, 440, 22, ID_DISCORD_PRESENCE);
     SendMessageW(discord, BM_SETCHECK, g_pending.discord_presence ? BST_CHECKED : BST_UNCHECKED, 0);
-    add_ruled(p, L"STATIC", L"While the game runs, Discord shows it as your activity with the time since it started and a link to the game's site. Turning this off clears the activity at once; it is on by default. iPhone and iPad send nothing.",
+    add_ruled(p, L"STATIC", L"游戏运行时，Discord 会把它显示为你的活动，附带启动时长和游戏链接。关闭后立即清除活动；默认开启。iPhone 和 iPad 不发送任何信息。",
               0, 24, 470, 460, 32, ID_DISCORD_FOOTER, W_FULL, 220);
     mode_refresh(p);
 }
@@ -665,17 +760,15 @@ static void about_refresh_check_time(HWND page)
     long long t = pvz2_updates_last_check();
     wchar_t text[96];
     if (t <= 0) {
-        wcscpy(text, L"Last checked: never");
+        wcscpy(text, L"上次检查：从未");
     } else {
-        static const wchar_t *months[] = { L"Jan", L"Feb", L"Mar", L"Apr", L"May", L"Jun",
-                                           L"Jul", L"Aug", L"Sep", L"Oct", L"Nov", L"Dec" };
         time_t tt = (time_t)t;
         struct tm *tmv = localtime(&tt);
-        if (!tmv || tmv->tm_mon < 0 || tmv->tm_mon > 11)
-            wcscpy(text, L"Last checked: never");
+        if (!tmv)
+            wcscpy(text, L"上次检查：从未");
         else
-            swprintf(text, 96, L"Last checked: %d %ls %d at %02d:%02d",
-                     tmv->tm_mday, months[tmv->tm_mon], tmv->tm_year + 1900,
+            swprintf(text, 96, L"上次检查：%d/%02d/%02d %02d:%02d",
+                     tmv->tm_year + 1900, tmv->tm_mon + 1, tmv->tm_mday,
                      tmv->tm_hour, tmv->tm_min);
     }
     SetWindowTextW(label, text);
@@ -684,35 +777,35 @@ static void about_refresh_check_time(HWND page)
 static void build_about_page(HWND p)
 {
     add(p, L"STATIC", L"PvZ2 Thyme", 0, 24, 20, 460, 24, 0);
-    add(p, L"STATIC", L"Version " L"" PVZ2_APP_VERSION, 0, 24, 50, 460, 20, 0);
-    add_ruled(p, L"STATIC", L"Plants vs. Zombies 2: PvZ2 Thyme, running on Windows: the game's own Android code, drawn through Direct3D 11.",
+    add(p, L"STATIC", L"版本 " L"" PVZ2_APP_VERSION, 0, 24, 50, 460, 20, 0);
+    add_ruled(p, L"STATIC", L"植物大战僵尸2：PvZ2 Thyme，Windows 版——游戏自己的 Android 代码，通过 Direct3D 11 绘制。",
               0, 24, 80, 460, 42, 0, W_FULL, 220);
     int y = 138;
     if (pvz2_updates_configured()) {
         /* The Mac's Updates section, word for word, with its own last check
          * time; the portable build has no updater, so nothing here. */
-        add_ruled(p, L"BUTTON", L"Updates", BS_GROUPBOX, 10, y, 500, 120, 0, W_FULL, 0);
-        HWND auto_check = add(p, L"BUTTON", L"Check for updates automatically", BS_AUTOCHECKBOX,
+        add_ruled(p, L"BUTTON", L"更新", BS_GROUPBOX, 10, y, 500, 120, 0, W_FULL, 0);
+        HWND auto_check = add(p, L"BUTTON", L"自动检查更新", BS_AUTOCHECKBOX,
                               24, y + 24, 440, 22, ID_AUTOMATIC_UPDATES);
         SendMessageW(auto_check, BM_SETCHECK, g_pending.automatic_updates ? BST_CHECKED : BST_UNCHECKED, 0);
         add_ruled(p, L"STATIC", L"", 0, 24, y + 52, 340, 20, ID_LAST_CHECK, W_FULL, 0);
-        add_ruled(p, L"BUTTON", L"Check Now", BS_PUSHBUTTON, 382, y + 48, 112, 26, ID_CHECK_NOW, A_RIGHT, 0);
-        add_ruled(p, L"STATIC", L"Once a day the app looks for a new release on GitHub, and asks before it installs one. Your saves and settings stay as they are.",
+        add_ruled(p, L"BUTTON", L"立即检查", BS_PUSHBUTTON, 382, y + 48, 112, 26, ID_CHECK_NOW, A_RIGHT, 0);
+        add_ruled(p, L"STATIC", L"程序每天在 GitHub 上查一次新版本，安装前会先询问。存档和设置保持不变。",
                   0, 24, y + 80, 460, 34, 0, W_FULL, 220);
         y += 130;
     }
     /* The paths take the extra width (they end in an ellipsis when they must);
      * the buttons stay at the right. */
-    add_ruled(p, L"BUTTON", L"Files", BS_GROUPBOX, 10, y, 500, 246, 0, W_FULL, 0);
-    add(p, L"STATIC", L"Saves and settings", 0, 24, y + 26, 350, 20, 0);
+    add_ruled(p, L"BUTTON", L"文件", BS_GROUPBOX, 10, y, 500, 246, 0, W_FULL, 0);
+    add(p, L"STATIC", L"存档与设置", 0, 24, y + 26, 350, 20, 0);
     add_ruled(p, L"STATIC", L"", SS_PATHELLIPSIS, 24, y + 50, 346, 22, 0, W_FULL, 0);
-    add_ruled(p, L"BUTTON", L"Open folder", BS_PUSHBUTTON, 382, y + 36, 112, 26, ID_OPEN_SAVES, A_RIGHT, 0);
-    add(p, L"STATIC", L"Game data", 0, 24, y + 94, 350, 20, 0);
+    add_ruled(p, L"BUTTON", L"打开文件夹", BS_PUSHBUTTON, 382, y + 36, 112, 26, ID_OPEN_SAVES, A_RIGHT, 0);
+    add(p, L"STATIC", L"游戏数据", 0, 24, y + 94, 350, 20, 0);
     add_ruled(p, L"STATIC", L"", SS_PATHELLIPSIS, 24, y + 118, 346, 22, 0, W_FULL, 0);
-    add_ruled(p, L"BUTTON", L"Open folder", BS_PUSHBUTTON, 382, y + 104, 112, 26, ID_OPEN_DATA, A_RIGHT, 0);
-    add(p, L"STATIC", L"Log", 0, 24, y + 162, 350, 20, 0);
-    add(p, L"STATIC", L"pvz2.log, for a bug report", 0, 24, y + 186, 346, 22, 0);
-    add_ruled(p, L"BUTTON", L"Open folder", BS_PUSHBUTTON, 382, y + 172, 112, 26, ID_OPEN_LOG, A_RIGHT, 0);
+    add_ruled(p, L"BUTTON", L"打开文件夹", BS_PUSHBUTTON, 382, y + 104, 112, 26, ID_OPEN_DATA, A_RIGHT, 0);
+    add(p, L"STATIC", L"日志", 0, 24, y + 162, 350, 20, 0);
+    add(p, L"STATIC", L"pvz2.log，反馈问题时附上它", 0, 24, y + 186, 346, 22, 0);
+    add_ruled(p, L"BUTTON", L"打开文件夹", BS_PUSHBUTTON, 382, y + 172, 112, 26, ID_OPEN_LOG, A_RIGHT, 0);
     about_refresh_check_time(p);
 }
 
@@ -836,7 +929,7 @@ static void build(HWND h)
     RECT rc;
     GetClientRect(h, &rc);
     g_tabs = add(h, WC_TABCONTROLW, L"", WS_CLIPSIBLINGS, 10, 10, 520, 400, ID_TABS);
-    const wchar_t *names[PAGE_COUNT] = { L"General", L"Gameplay", L"Keyboard", L"About" };
+    const wchar_t *names[PAGE_COUNT] = { L"常规", L"游戏", L"键盘", L"关于" };
     for (int i = 0; i < PAGE_COUNT; i++) {
         TCITEMW t = { .mask = TCIF_TEXT, .pszText = (wchar_t *)names[i] };
         SendMessageW(g_tabs, TCM_INSERTITEMW, i, (LPARAM)&t);
@@ -856,9 +949,9 @@ static void build(HWND h)
      * their scroll ranges now. */
     for (int i = 0; i < PAGE_COUNT; i++) SendMessageW(g_page[i], WM_SIZE, SIZE_RESTORED, 0);
 
-    add(h, L"BUTTON", L"OK", BS_DEFPUSHBUTTON, 0, 0, 80, 26, IDOK);
-    add(h, L"BUTTON", L"Cancel", BS_PUSHBUTTON, 0, 0, 80, 26, IDCANCEL);
-    add(h, L"BUTTON", L"Apply", BS_PUSHBUTTON, 0, 0, 80, 26, ID_APPLY);
+    add(h, L"BUTTON", L"确定", BS_DEFPUSHBUTTON, 0, 0, 80, 26, IDOK);
+    add(h, L"BUTTON", L"取消", BS_PUSHBUTTON, 0, 0, 80, 26, IDCANCEL);
+    add(h, L"BUTTON", L"应用", BS_PUSHBUTTON, 0, 0, 80, 26, ID_APPLY);
     SendMessageW(g_tabs, TCM_SETCURSEL, g_tab, 0);
     show_page(g_tab);
     layout(h);
@@ -948,6 +1041,36 @@ static LRESULT CALLBACK settings_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                     snprintf(g_pending.fixed_aspect, sizeof(g_pending.fixed_aspect), "%s", g_aspect_tags[i]);
                 else for (int j = 0; j < 8; j++) if (!strcmp(g_aspect_tags[j], g_pending.fixed_aspect))
                     SendMessageW((HWND)lp, CB_SETCURSEL, j, 0);
+            }
+            return 0;
+        case ID_SIZE_COMBO:
+            if (HIWORD(wp) == CBN_SELCHANGE) {
+                int i = (int)SendMessageW((HWND)lp, CB_GETCURSEL, 0, 0);
+                if (i == 0) {
+                    g_pending.fixed_width = 0;
+                    g_pending.fixed_height = 0;
+                } else if (i > 0 && i < SIZE_PRESET_COUNT) {
+                    g_pending.fixed_width = g_size_presets[i].w;
+                    g_pending.fixed_height = g_size_presets[i].h;
+                } else if (g_pending.fixed_width <= 0) {
+                    /* Custom with no numbers yet: start from Full HD. */
+                    g_pending.fixed_width = 1920;
+                    g_pending.fixed_height = 1080;
+                }
+                size_refresh(g_page[GENERAL]);
+            }
+            return 0;
+        case ID_SIZE_W:
+        case ID_SIZE_H:
+            if (HIWORD(wp) == EN_CHANGE) {
+                /* size_refresh writes the fields back, which would notify again. */
+                static int sizing;
+                if (!sizing) {
+                    sizing = 1;
+                    size_fields_read(g_page[GENERAL]);
+                    size_refresh(g_page[GENERAL]);
+                    sizing = 0;
+                }
             }
             return 0;
         case ID_SHOW_KEYS:
@@ -1165,7 +1288,11 @@ static void register_classes(void)
     wc.lpszClassName = L"PvZ2ThymeSettings";
     wc.hCursor = LoadCursor(NULL, IDC_ARROW);
     wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
-    wc.hIcon = LoadIcon(NULL, IDI_APPLICATION);
+    /* The program's own icon (win-manifest.rc's resource 1), so the settings
+     * window is the game in the taskbar and Alt-Tab, not the generic window. */
+    wc.hIcon = LoadIconW(wc.hInstance, MAKEINTRESOURCEW(1));
+    if (!wc.hIcon) wc.hIcon = LoadIcon(NULL, IDI_APPLICATION);
+    wc.hIconSm = wc.hIcon;
     RegisterClassExW(&wc);
     done = 1;
 }
@@ -1204,7 +1331,7 @@ void pvz2_settings_open(HWND owner, pvz2_settings *live, const pvz2_settings_hos
     if (x + w > mi.rcWork.right) x = mi.rcWork.right - w;
     if (y + h > mi.rcWork.bottom) y = mi.rcWork.bottom - h;
 
-    HWND win = CreateWindowExW(0, L"PvZ2ThymeSettings", L"PvZ2 Thyme Settings",
+    HWND win = CreateWindowExW(0, L"PvZ2ThymeSettings", L"PvZ2 Thyme 设置",
                                SETTINGS_STYLE | WS_CLIPCHILDREN, x, y, w, h,
                                owner, NULL, GetModuleHandleW(NULL), NULL);
     if (!win) return;

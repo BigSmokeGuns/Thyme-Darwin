@@ -19,11 +19,6 @@ The mod's Android code is converted into ordinary code for each system, so the g
 any other app does: full screen, at your display's refresh rate, with sound and saves.
 </p>
 
-> **Status: it builds, it has not been played yet.** The Android libraries convert and link into
-> an app, and the addresses the runtime holds into the game's code have been recovered for this
-> build. Nothing here has been run on a device, so read every claim below as "this is the design",
-> not "this works".
-
 ---
 
 ## What this is

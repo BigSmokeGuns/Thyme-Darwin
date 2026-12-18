@@ -87,7 +87,7 @@ GitHub 的 macOS runner 两者都有，所以工作流是常规的构建方式�
 
 ### 第一步：去官方 QQ 群或者 Discord 下载游戏文件
 
-1. 加入 **Thyme 官方 QQ 群**，在群文件中下载 Thyme 版 APK 和 OBB（群号或加群入口以作者 **某个Tony** 的 B 站主页 <https://space.bilibili.com/164579608> 或官方社区公告为准）。
+1. 加入 **Thyme 官方 QQ 群**，在群文件中下载 Thyme 版 APK 和 OBB（群号687354617或加群入口以作者 **某个Tony** 的 B 站主页 <https://space.bilibili.com/164579608> 或官方社区公告为准）。
 2. 或者加入 **官方 Discord**：[PvZ2: Thyme Official Server](https://discord.gg/3ZQkWzqVU3)，在资源或下载频道下载同样的两个文件。
 
 你需要两个文件：

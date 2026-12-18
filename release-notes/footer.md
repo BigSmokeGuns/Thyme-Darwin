@@ -16,4 +16,4 @@
 
 * **Windows**（Windows 10 或 11，64 位）：运行安装程序。它没有数字签名：当 Windows 提示"Windows 已保护你的电脑"时，点击**更多信息**，再点击**仍要运行**。之后游戏会自行更新。便携版 zip 无需安装，也不会自动更新。
 
-更新不会丢失存档。发现了 bug？[提交 issue](https://github.com/{repo}/issues/new/choose)，并附上应用日志（Mac 和 Windows：设置 → 关于 → 日志）。
+更新不会丢失存档。发现了 bug？[提交 issue](https://github.com/{repo}/issues/new/choose)，并附上应用日志（Mac：设置 → 关于 → 日志；Windows：设置 → 文件 → 游戏数据与日志，或程序旁 `data\pvz2.log`）。

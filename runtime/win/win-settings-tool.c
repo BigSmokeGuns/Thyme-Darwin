@@ -46,9 +46,11 @@ static LRESULT CALLBACK watch_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     return DefWindowProcW(h, msg, wp, lp);
 }
 
-/* Where the game keeps settings.ini: the same three answers as the game's own
- * start-up, in the same order. */
-static void settings_folder(char *out, size_t n)
+/* Where the game keeps settings.ini and its saves root: the same answers as the
+ * game's own start-up, in the same order. The data folder (the OBB and pvz2.log)
+ * is the same in portable and TL_DATA modes, and %LOCALAPPDATA%\PvZ2 Thyme in
+ * the installed one. */
+static void resolve_folders(char *folder, size_t n, char *data, size_t dn)
 {
     char exe[MAX_PATH] = ".", dir[MAX_PATH] = ".", portable[MAX_PATH + 16];
     if (GetModuleFileNameA(NULL, exe, MAX_PATH)) {
@@ -59,15 +61,21 @@ static void settings_folder(char *out, size_t n)
     snprintf(portable, sizeof(portable), "%s\\portable", dir);
     const char *tl = getenv("TL_DATA");
     if (tl && *tl) {
-        snprintf(out, n, "%s", tl);
+        snprintf(folder, n, "%s", tl);
+        snprintf(data, dn, "%s", tl);
     } else if (GetFileAttributesA(portable) != INVALID_FILE_ATTRIBUTES) {
-        snprintf(out, n, "%s\\data", dir);
+        snprintf(folder, n, "%s\\data", dir);
+        snprintf(data, dn, "%s\\data", dir);
     } else {
-        char roaming[MAX_PATH] = ".";
+        char roaming[MAX_PATH] = ".", local[MAX_PATH] = ".";
         if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_APPDATA, NULL, 0, roaming)))
-            snprintf(out, n, "%s\\PvZ2 Thyme", roaming);
+            snprintf(folder, n, "%s\\PvZ2 Thyme", roaming);
         else
-            snprintf(out, n, "%s\\data", dir);
+            snprintf(folder, n, "%s\\data", dir);
+        if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, local)))
+            snprintf(data, dn, "%s\\PvZ2 Thyme", local);
+        else
+            snprintf(data, dn, "%s\\data", dir);
     }
 }
 
@@ -76,8 +84,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
     (void)inst; (void)prev; (void)cmd; (void)show;
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
 
-    char folder[MAX_PATH], settings[MAX_PATH + 32];
-    settings_folder(folder, sizeof(folder));
+    char folder[MAX_PATH], data_folder[MAX_PATH], settings[MAX_PATH + 32];
+    resolve_folders(folder, sizeof(folder), data_folder, sizeof(data_folder));
     snprintf(settings, sizeof(settings), "%s\\settings.ini", folder);
     CreateDirectoryA(folder, NULL);
 
@@ -87,7 +95,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
         .apply = NULL,
         .settings_path = settings,
         .saves_dir = folder,
-        .data_dir = folder,
+        .data_dir = data_folder,
         .user = NULL
     };
 

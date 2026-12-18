@@ -52,9 +52,9 @@ Mach-O 库，以及一个不需要 Java 虚拟机就能回应游戏 Java 与 Ope
 |---|---|
 | 转换游戏的代码 | 完成，见首个绿色运行的工作流日志 |
 | 运行时持有的 38 个地址 | 完成：36 个精确匹配，2 个靠论证 |
-| iOS 应用 | 由 `Thyme for iPhone, iPad and Mac` 在 CI 上构建 |
-| Windows 程序 | 由 CI 构建，仅 ARM64；x64 需要一次首启 |
-| 在设备上运行 | **尚未尝试** |
+| iOS 应用 | 由 `Thyme for iPhone, iPad and Mac` 在 CI 上构建，不含游戏；首次启动导入自己的 APK 与 OBB |
+| Windows 程序 | x64 便携版，由 CI 构建并冒烟测试；首次启动在本机翻译游戏代码 |
+| 在设备上运行 | Windows 已实测可玩；iOS 真机完整验收仍在进行 |
 | 内容、存档、帧率 | 尚未测量 |
 
 ## 自己构建
@@ -93,6 +93,14 @@ GitHub 的 macOS runner 两者都有，所以工作流是常规的构建方式�
 你也可以通过「文件」App 或 Finder 自己放文件（`UIFileSharingEnabled` 已开启）：
 `Documents/pvz2.apk` 和 `Documents/obb/main.713.com.ea.game.pvz2_thy.obb`。
 
+## 在 Windows 上使用
+
+从最新发布页下载 Windows x64 便携版 zip，解压到任意文件夹。把 Thyme 的 APK 和 OBB 放进游戏旁的 `Game` 文件夹，
+也可以打开游戏旁的 `PvZ2 Thyme Settings.exe`，在「文件」→「导入游戏文件」里选择这两个文件，程序会自动改名
+（`pvz2.apk` 与 `main.713.com.ea.game.pvz2_thy.obb`），不需要自己改文件名。运行 `PvZ2 Thyme.exe`，首次启动会把游戏代码
+翻译成本机可运行的形式，之后直接打开。设置工具还能改按键、窗口大小和抗锯齿；「文件」页面可以显示并打开存档文件夹
+（存档文件为 `data\...\No_Backup\pp.dat`），导入或导出 `pp.dat`。存档留在 `data\` 里。
+
 ## 一段话讲清原理
 
 `converter/aot-convert.py` 读入 ARM64 ELF，把代码留在原偏移上，把数据挪进独立段，
@@ -106,7 +114,7 @@ GitHub 的 macOS runner 两者都有，所以工作流是常规的构建方式�
 - iOS 15.5 及以上，且 IPA 要用你平时用的方式为你的设备签名。
 - .ipa 不含游戏：你需要自带 APK 和 OBB（见「在 iOS 上安装」）。
 - 可能不完全支持 Android 版的存档。建议开新档。
-- Windows 程序目前是 ARM64。x64 构建在首次启动时翻译游戏代码，需要一段时间。
+- Windows 是 x64 便携版，首次启动时翻译游戏代码，需要等待一会儿。
 - 游戏文件从不进本仓库，以后也不会。你需要自己的模组副本。
 
 ## 许可证

@@ -192,7 +192,7 @@ smaller than the size it opens at, at the window's DPI: `WM_GETMINMAXINFO` holds
 the window, the buttons keep to the bottom right, and sliders, drop-downs, paths and text widen
 with it (up to a readable width).
 
-Settings has four tabs: General, Gameplay, Keyboard and About. General selects Fixed
+Settings has five tabs: General, Gameplay, Keyboard, Files and About. General selects Fixed
 or Adapt mode and, in Fixed, the startup aspect (`display`, `game`, `16:9`, `16:10`,
 `3:2`, `4:3`, `21:9`). Fixed constrains interactive resizing to the startup aspect;
 Adapt starts in the window's shape, between 4:3 and 2.4:1. Changing mode or aspect
@@ -208,6 +208,14 @@ migrates to Adapt when there is no `resizeMode`. The older keys and pointer
 preferences keep their meanings. Pages scroll when the DPI leaves too little room.
 Ask before quitting is on by default. Close, Alt+F4 and the system menu's Close
 share a Quit/Cancel prompt; only Quit runs the existing background-and-save path.
+
+The Files page (文件) manages the files the player brings and the save. Its Saves section shows
+the save folder (`<saves>/sdcard/Android/data/<package>/files/No_Backup`, the same in the settings
+tool and the game) and has buttons to open it and to import or export its `pp.dat`; importing
+over an existing `pp.dat` asks before replacing it. Its Import game files section copies a chosen
+Thyme APK and OBB into `Game/` beside the program under their fixed names (`pvz2.apk` and
+`main.713.com.ea.game.pvz2_thy.obb`), whatever the chosen files are called, and shows whether
+each is in place. A compact Game data and log section opens the data folder holding `pvz2.log`.
 
 ### The fit buttons
 

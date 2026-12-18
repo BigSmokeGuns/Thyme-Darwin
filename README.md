@@ -52,9 +52,9 @@ evidence for every address in `docs/reports/f1-guest-map.md` there.
 |---|---|
 | Converting the game's code | done, see the workflow log of the first green run |
 | The 38 addresses the runtime holds | done: 36 by exact match, 2 by argument |
-| iOS app | built on CI by `Thyme for iPhone, iPad and Mac` |
-| Windows program | built on CI, ARM64 only; x64 needs a first start |
-| Running on a device | **not yet tried** |
+| iOS app | built on CI by `Thyme for iPhone, iPad and Mac`, with no game inside; import your own APK and OBB on first launch |
+| Windows program | x64 portable build, built and smoke-tested on CI; the first start translates the game's code on your PC |
+| Running on a device | playable on Windows; full iOS device testing is still in progress |
 | Content, saves, frame rate | not yet measured |
 
 ## Build it yourself
@@ -94,6 +94,16 @@ your device), the app walks you through importing your own copy of the mod on fi
 You can also drop the files in yourself through the Files app or Finder (`UIFileSharingEnabled` is on):
 `Documents/pvz2.apk` and `Documents/obb/main.713.com.ea.game.pvz2_thy.obb`.
 
+## On Windows
+
+Download the Windows x64 portable zip from the latest release and unpack it anywhere. Put the Thyme
+APK and OBB in the `Game` folder beside the program, or open `PvZ2 Thyme Settings.exe` beside it and
+choose them under 文件 (Files) → 导入游戏文件; the program renames them to `pvz2.apk` and
+`main.713.com.ea.game.pvz2_thy.obb` for you. Run `PvZ2 Thyme.exe`: the first start translates the
+game's code for your PC, and later starts open at once. The settings tool also changes the keys,
+window size and anti-aliasing; its 文件 page shows and opens the save folder, and imports or exports
+the save `pp.dat` in `data\...\No_Backup\pp.dat`. Saves stay in `data\`.
+
 ## How it works, in one paragraph
 
 `converter/aot-convert.py` reads the ARM64 ELF, keeps the code at its original offsets, moves the
@@ -108,7 +118,7 @@ OpenSL ES for sound. The host app is thin.
 - iOS 15.5 or later, and the IPA has to be signed for your device with whatever you normally use.
 - The .ipa ships no game: you bring your own APK and OBB (see "Installing on iOS").
 - This save may not be fully compatible with the Android version. Starting a new game is recommended.
-- The Windows program is ARM64 today. The x64 build translates the game's code on its first start,
+- The Windows build is x64 and portable; its first start translates the game's code on your PC,
   which takes a while.
 - Game files are never in this repository and never will be. You need your own copy of the mod.
 

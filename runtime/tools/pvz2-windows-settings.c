@@ -3,10 +3,11 @@
  * PvZ2 Thyme on Windows: the settings window.
  *
  * A plain Win32 window with common controls v6, the system's own message font
- * at the window's DPI, and four pages: General, Gameplay, Keyboard and About. The look follows
- * the mock-up the player approved; the controls are laid out from the DPI, and
- * the page windows answer WM_CTLCOLORSTATIC themselves so their labels do not
- * sit on grey boxes.
+ * at the window's DPI, and five pages: General, Gameplay, Keyboard, Files and
+ * About. The Files page manages the save (pp.dat) and the game's own APK and
+ * OBB. The look follows the mock-up the player approved; the controls are laid
+ * out from the DPI, and the page windows answer WM_CTLCOLORSTATIC themselves so
+ * their labels do not sit on grey boxes.
  *
  * The shortcuts are the Mac host's, named the same way in the file: "1", "Q",
  * "Space", "Tab", "F1", "Up", or an empty string for "None".
@@ -15,6 +16,7 @@
 #define WINVER 0x0A00
 #include <windows.h>
 #include <commctrl.h>
+#include <commdlg.h>
 #include <shellapi.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,6 +28,7 @@
 #include "pvz2-windows-darkmode.h"
 #include "pvz2-windows-identity.h"
 #include "pvz2-windows-updates.h"
+#include "pvz2-game.h"
 
 #pragma comment(lib, "comctl32.lib")
 
@@ -260,7 +263,8 @@ const char *pvz2_settings_key_owner(const pvz2_settings *s, const char *name)
 #define ID_PAGE_GENERAL  110
 #define ID_PAGE_GAMEPLAY 111
 #define ID_PAGE_KEYBOARD 112
-#define ID_PAGE_ABOUT    113
+#define ID_PAGE_FILES    113
+#define ID_PAGE_ABOUT    114
 
 #define ID_START_FULL    200
 #define ID_FIXED_SHAPE   201
@@ -286,6 +290,16 @@ const char *pvz2_settings_key_owner(const pvz2_settings *s, const char *name)
 #define ID_AA_LABEL      229
 #define ID_AA_COMBO      230
 #define ID_AA_FOOTER     231
+#define ID_IMPORT_SAVE   232
+#define ID_EXPORT_SAVE   233
+#define ID_IMPORT_APK    234
+#define ID_IMPORT_OBB    235
+#define ID_OPEN_GAME     236
+#define ID_SAVE_PATH     237
+#define ID_GAME_PATH     238
+#define ID_DATA_PATH     239
+#define ID_APK_STATUS    240
+#define ID_OBB_STATUS    241
 #define ID_SIZE_LABEL    223
 #define ID_SIZE_COMBO    224
 #define ID_SIZE_W        225
@@ -313,7 +327,7 @@ static const int g_field_ids[FIELD_COUNT] = {
     ID_KEY_BASE + FIELD_POWERUP3, ID_KEY_BASE + FIELD_COLLECT_SUN
 };
 
-enum { GENERAL, GAMEPLAY, KEYBOARD, ABOUT, PAGE_COUNT };
+enum { GENERAL, GAMEPLAY, KEYBOARD, FILES, ABOUT, PAGE_COUNT };
 static HWND g_self, g_tabs, g_page[PAGE_COUNT];
 static HFONT g_font;
 static HBRUSH g_page_bg, g_dialog_bg;
@@ -818,45 +832,384 @@ static void build_about_page(HWND p)
                   0, 24, y + 80, 460, 34, 0, W_FULL, 220);
         y += 130;
     }
-    /* The paths take the extra width (they end in an ellipsis when they must);
-     * the buttons stay at the right. */
-    add_ruled(p, L"BUTTON", L"文件", BS_GROUPBOX, 10, y, 500, 246, 0, W_FULL, 0);
-    add(p, L"STATIC", L"存档与设置", 0, 24, y + 26, 350, 20, 0);
-    add_ruled(p, L"STATIC", L"", SS_PATHELLIPSIS, 24, y + 50, 346, 22, 0, W_FULL, 0);
-    add_ruled(p, L"BUTTON", L"打开文件夹", BS_PUSHBUTTON, 382, y + 36, 112, 26, ID_OPEN_SAVES, A_RIGHT, 0);
-    add(p, L"STATIC", L"游戏数据", 0, 24, y + 94, 350, 20, 0);
-    add_ruled(p, L"STATIC", L"", SS_PATHELLIPSIS, 24, y + 118, 346, 22, 0, W_FULL, 0);
-    add_ruled(p, L"BUTTON", L"打开文件夹", BS_PUSHBUTTON, 382, y + 104, 112, 26, ID_OPEN_DATA, A_RIGHT, 0);
-    add(p, L"STATIC", L"日志", 0, 24, y + 162, 350, 20, 0);
-    add(p, L"STATIC", L"pvz2.log，反馈问题时附上它", 0, 24, y + 186, 346, 22, 0);
-    add_ruled(p, L"BUTTON", L"打开文件夹", BS_PUSHBUTTON, 382, y + 172, 112, 26, ID_OPEN_LOG, A_RIGHT, 0);
+    add_ruled(p, L"STATIC", L"存档、游戏文件和日志可以在「文件」页面里管理。",
+              0, 24, y, 460, 34, 0, W_FULL, 220);
     about_refresh_check_time(p);
 }
 
-/* The two path labels are made here and filled by layout, which knows the
- * page's coordinates but not the folder paths. */
-static void fill_paths(HWND page)
+/* ------------------------------------------------ the Files page */
+
+#define FILE_PATH_MAX 2048
+
+static char g_save_dir[FILE_PATH_MAX];
+static wchar_t g_save_dir_w[FILE_PATH_MAX];
+static char g_game_dir[FILE_PATH_MAX];
+static wchar_t g_game_dir_w[FILE_PATH_MAX];
+static char g_data_dir[FILE_PATH_MAX];
+static wchar_t g_data_dir_w[FILE_PATH_MAX];
+static wchar_t g_apk_path_w[FILE_PATH_MAX];
+static wchar_t g_obb_path_w[FILE_PATH_MAX];
+static wchar_t g_obb_name_w[128];
+
+static void utf8_to_wide(const char *s, wchar_t *out, int n)
 {
-    HWND first = GetWindow(page, GW_CHILD);
-    int seen = 0;
-    for (HWND c = first; c; c = GetWindow(c, GW_HWNDNEXT)) {
-        wchar_t cls[16];
-        GetClassNameW(c, cls, 16);
-        if (_wcsicmp(cls, L"Static") != 0) continue;
-        if (GetWindowLongW(c, GWL_STYLE) & SS_PATHELLIPSIS) {
-            wchar_t path[MAX_PATH * 2];
-            MultiByteToWideChar(CP_UTF8, 0, seen == 0 ? g_host.saves_dir : g_host.data_dir, -1,
-                                path, MAX_PATH * 2);
-            SetWindowTextW(c, path);
-            seen++;
-        }
+    if (!out || n <= 0) return;
+    if (!s || !MultiByteToWideChar(CP_UTF8, 0, s, -1, out, n)) out[0] = 0;
+}
+
+static void wide_to_utf8(const wchar_t *s, char *out, int n)
+{
+    if (!out || n <= 0) return;
+    if (!s || !WideCharToMultiByte(CP_UTF8, 0, s, -1, out, n, NULL, NULL)) out[0] = 0;
+}
+
+/* Join two parts with one backslash, turning '/' into '\' and dropping
+ * repeated separators so the path shown to the player reads as a real
+ * Windows path. */
+static void join_win(char *out, size_t n, const char *a, const char *b)
+{
+    size_t len = 0;
+    for (size_t i = 0; a && a[i] && len + 1 < n; i++)
+        out[len++] = a[i] == '/' ? '\\' : a[i];
+    while (len > 1 && out[len - 1] == '\\') len--;
+    if (len + 1 < n) out[len++] = '\\';
+    for (size_t i = 0; b && b[i] && len + 1 < n; i++) {
+        char c = b[i] == '/' ? '\\' : b[i];
+        if (c == '\\' && len > 0 && out[len - 1] == '\\') continue;
+        out[len++] = c;
     }
+    if (n) out[len < n ? len : n - 1] = 0;
+}
+
+static void join_win_w(wchar_t *out, size_t n, const wchar_t *a, const wchar_t *b)
+{
+    size_t len = 0;
+    for (size_t i = 0; a && a[i] && len + 1 < n; i++)
+        out[len++] = a[i] == L'/' ? L'\\' : a[i];
+    while (len > 1 && out[len - 1] == L'\\') len--;
+    if (len + 1 < n) out[len++] = L'\\';
+    for (size_t i = 0; b && b[i] && len + 1 < n; i++) {
+        wchar_t c = b[i] == L'/' ? L'\\' : b[i];
+        if (c == L'\\' && len > 0 && out[len - 1] == L'\\') continue;
+        out[len++] = c;
+    }
+    if (n) out[len < n ? len : n - 1] = 0;
+}
+
+/* The three folders the Files page shows: the save folder the game writes
+ * pp.dat to, the Game folder beside the program, and the data folder with
+ * pvz2.log. */
+static void files_paths_init(void)
+{
+    join_win(g_save_dir, sizeof(g_save_dir), g_host.saves_dir ? g_host.saves_dir : ".",
+             "sdcard\\Android\\data\\" PVZ2_PKG "\\files\\No_Backup");
+    utf8_to_wide(g_save_dir, g_save_dir_w, FILE_PATH_MAX);
+
+    wchar_t exe[FILE_PATH_MAX];
+    if (!GetModuleFileNameW(NULL, exe, FILE_PATH_MAX)) wcscpy(exe, L".");
+    wchar_t *slash = wcsrchr(exe, L'\\');
+    if (!slash) slash = wcsrchr(exe, L'/');
+    if (slash) *slash = 0;
+    join_win_w(g_game_dir_w, FILE_PATH_MAX, exe, L"Game");
+    wide_to_utf8(g_game_dir_w, g_game_dir, FILE_PATH_MAX);
+
+    snprintf(g_data_dir, sizeof(g_data_dir), "%s", g_host.data_dir ? g_host.data_dir : ".");
+    for (char *p = g_data_dir; *p; p++) if (*p == '/') *p = '\\';
+    utf8_to_wide(g_data_dir, g_data_dir_w, FILE_PATH_MAX);
+
+    utf8_to_wide(PVZ2_OBB_NAME, g_obb_name_w, 128);
+    join_win_w(g_apk_path_w, FILE_PATH_MAX, g_game_dir_w, L"pvz2.apk");
+    join_win_w(g_obb_path_w, FILE_PATH_MAX, g_game_dir_w, g_obb_name_w);
+}
+
+static void set_page_text_utf8(HWND page, int id, const char *text)
+{
+    HWND c = page ? GetDlgItem(page, id) : NULL;
+    if (!c) return;
+    wchar_t w[FILE_PATH_MAX];
+    utf8_to_wide(text, w, FILE_PATH_MAX);
+    SetWindowTextW(c, w);
+}
+
+static int file_size_wide(const wchar_t *path, ULONGLONG *size)
+{
+    WIN32_FILE_ATTRIBUTE_DATA fad;
+    if (!GetFileAttributesExW(path, GetFileExInfoStandard, &fad)) return 0;
+    if (fad.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) return 0;
+    if (size) *size = ((ULONGLONG)fad.nFileSizeHigh << 32) | fad.nFileSizeLow;
+    return 1;
+}
+
+static void files_refresh(void)
+{
+    HWND p = g_page[FILES];
+    if (!p) return;
+    set_page_text_utf8(p, ID_SAVE_PATH, g_save_dir);
+    set_page_text_utf8(p, ID_GAME_PATH, g_game_dir);
+    set_page_text_utf8(p, ID_DATA_PATH, g_data_dir);
+    HWND apk = GetDlgItem(p, ID_APK_STATUS), obb = GetDlgItem(p, ID_OBB_STATUS);
+    const wchar_t *paths[2] = { g_apk_path_w, g_obb_path_w };
+    HWND labels[2] = { apk, obb };
+    for (int i = 0; i < 2; i++) {
+        if (!labels[i]) continue;
+        wchar_t status[96];
+        ULONGLONG size = 0;
+        if (!file_size_wide(paths[i], &size)) wcscpy(status, L"未导入");
+        else if (!size) wcscpy(status, L"文件为空（0 字节）");
+        else {
+            int tenths = (int)((size * 10 + 524288) / 1048576);
+            swprintf(status, 96, L"已导入（%d.%d MB）", tenths / 10, tenths % 10);
+        }
+        SetWindowTextW(labels[i], status);
+    }
+}
+
+static int mkdirs_wide(const wchar_t *path)
+{
+    wchar_t tmp[FILE_PATH_MAX];
+    if (!path || !*path || wcslen(path) >= FILE_PATH_MAX) return 0;
+    wcscpy(tmp, path);
+    for (wchar_t *p = tmp; *p; p++) if (*p == L'/') *p = L'\\';
+    while (wcslen(tmp) > 1 && tmp[wcslen(tmp) - 1] == L'\\') tmp[wcslen(tmp) - 1] = 0;
+    wchar_t *start = tmp;
+    if (tmp[0] && tmp[1] == L':') start = tmp + 2;
+    for (wchar_t *p = start; *p; p++) {
+        if (*p != L'\\') continue;
+        if (p == tmp || p[-1] == L'\\' || p[-1] == L':') continue;
+        wchar_t saved = *p;
+        *p = 0;
+        CreateDirectoryW(tmp, NULL);
+        *p = saved;
+    }
+    if (CreateDirectoryW(tmp, NULL)) return 1;
+    DWORD e = GetLastError();
+    if (e == ERROR_ALREADY_EXISTS) {
+        DWORD a = GetFileAttributesW(tmp);
+        return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
+    }
+    return 0;
+}
+
+static DWORD copy_replace_wide(const wchar_t *src, const wchar_t *dst)
+{
+    HCURSOR old = SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
+    BOOL ok = CopyFileW(src, dst, FALSE);
+    DWORD err = ok ? 0 : GetLastError();
+    SetCursor(old);
+    return err;
+}
+
+static int same_path_wide(const wchar_t *a, const wchar_t *b)
+{
+    wchar_t fa[FILE_PATH_MAX], fb[FILE_PATH_MAX];
+    DWORD la = GetFullPathNameW(a, FILE_PATH_MAX, fa, NULL);
+    DWORD lb = GetFullPathNameW(b, FILE_PATH_MAX, fb, NULL);
+    if (!la || !lb || la >= FILE_PATH_MAX || lb >= FILE_PATH_MAX) return _wcsicmp(a, b) == 0;
+    return _wcsicmp(fa, fb) == 0;
+}
+
+static void file_error(HWND owner, const wchar_t *what, const wchar_t *path, DWORD err)
+{
+    wchar_t msg[FILE_PATH_MAX + 512];
+    wchar_t sys[256] = L"";
+    if (err)
+        FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, err, 0,
+                       sys, 256, NULL);
+    size_t n = wcslen(sys);
+    while (n && (sys[n - 1] == L'\n' || sys[n - 1] == L'\r' || sys[n - 1] == L' ')) sys[--n] = 0;
+    if (err)
+        swprintf(msg, FILE_PATH_MAX + 512, L"%ls失败：\n%ls\n\n%ls（错误 %lu）",
+                 what, path, sys, (unsigned long)err);
+    else
+        swprintf(msg, FILE_PATH_MAX + 512, L"%ls失败：\n%ls", what, path);
+    MessageBoxW(owner, msg, L"PvZ2 Thyme 设置", MB_OK | MB_ICONERROR);
+}
+
+static void open_folder_wide(HWND owner, const wchar_t *path, int create)
+{
+    if (create) mkdirs_wide(path);
+    INT_PTR r = (INT_PTR)ShellExecuteW(owner, L"open", path, NULL, NULL, SW_SHOWNORMAL);
+    if (r <= 32) {
+        wchar_t msg[FILE_PATH_MAX + 256];
+        swprintf(msg, FILE_PATH_MAX + 256, L"无法打开文件夹：\n%ls", path);
+        MessageBoxW(owner, msg, L"PvZ2 Thyme 设置", MB_OK | MB_ICONERROR);
+    }
+}
+
+static int pick_file_wide(HWND owner, const wchar_t *title, const wchar_t *filter,
+                          const wchar_t *def_ext, int save, const wchar_t *suggested,
+                          wchar_t *out, DWORD out_chars)
+{
+    OPENFILENAMEW ofn;
+    memset(&ofn, 0, sizeof(ofn));
+    out[0] = 0;
+    if (suggested) {
+        wcsncpy(out, suggested, out_chars - 1);
+        out[out_chars - 1] = 0;
+    }
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = owner;
+    ofn.lpstrFilter = filter;
+    ofn.lpstrFile = out;
+    ofn.nMaxFile = out_chars;
+    ofn.lpstrTitle = title;
+    ofn.lpstrDefExt = def_ext;
+    ofn.Flags = OFN_EXPLORER | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY |
+                (save ? OFN_OVERWRITEPROMPT : OFN_FILEMUSTEXIST);
+    return save ? GetSaveFileNameW(&ofn) : GetOpenFileNameW(&ofn);
+}
+
+static const wchar_t k_filter_save_import[] =
+    L"存档文件 (pp.dat, *.dat)\0" L"*.dat\0" L"所有文件 (*.*)\0" L"*.*\0";
+static const wchar_t k_filter_save_export[] =
+    L"存档文件 (pp.dat)\0" L"pp.dat\0" L"所有文件 (*.*)\0" L"*.*\0";
+static const wchar_t k_filter_apk[] =
+    L"APK 文件 (*.apk)\0" L"*.apk\0" L"所有文件 (*.*)\0" L"*.*\0";
+static const wchar_t k_filter_obb[] =
+    L"OBB 数据文件 (*.obb)\0" L"*.obb\0" L"所有文件 (*.*)\0" L"*.*\0";
+
+static void import_save_file(HWND h)
+{
+    wchar_t src[FILE_PATH_MAX];
+    if (!pick_file_wide(h, L"选择要导入的存档 (pp.dat)", k_filter_save_import, L"dat", 0,
+                        NULL, src, FILE_PATH_MAX))
+        return;
+    wchar_t dst[FILE_PATH_MAX];
+    join_win_w(dst, FILE_PATH_MAX, g_save_dir_w, L"pp.dat");
+    if (same_path_wide(src, dst)) {
+        MessageBoxW(h, L"所选文件就是当前的存档文件，无需导入。", L"PvZ2 Thyme 设置",
+                    MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+    if (file_size_wide(dst, NULL)) {
+        int r = MessageBoxW(h,
+            L"存档文件夹里已经有 pp.dat。\n\n覆盖原存档可能导致原存档丢失！\n\n确定要用所选文件覆盖原存档吗？",
+            L"覆盖原存档", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2);
+        if (r != IDYES) return;
+    }
+    if (!mkdirs_wide(g_save_dir_w)) {
+        file_error(h, L"创建存档文件夹", g_save_dir_w, 0);
+        return;
+    }
+    DWORD err = copy_replace_wide(src, dst);
+    if (err) {
+        file_error(h, L"导入存档", dst, err);
+        return;
+    }
+    wchar_t msg[FILE_PATH_MAX + 256];
+    swprintf(msg, FILE_PATH_MAX + 256, L"已导入存档：\n%ls\n\n重新启动游戏后生效。", dst);
+    MessageBoxW(h, msg, L"PvZ2 Thyme 设置", MB_OK | MB_ICONINFORMATION);
+}
+
+static void export_save_file(HWND h)
+{
+    wchar_t src[FILE_PATH_MAX];
+    join_win_w(src, FILE_PATH_MAX, g_save_dir_w, L"pp.dat");
+    if (!file_size_wide(src, NULL)) {
+        wchar_t msg[FILE_PATH_MAX + 256];
+        swprintf(msg, FILE_PATH_MAX + 256, L"没有找到存档文件：\n%ls\n\n请先启动游戏并保存一次进度。", src);
+        MessageBoxW(h, msg, L"PvZ2 Thyme 设置", MB_OK | MB_ICONWARNING);
+        return;
+    }
+    wchar_t dst[FILE_PATH_MAX];
+    if (!pick_file_wide(h, L"导出存档 pp.dat", k_filter_save_export, L"dat", 1, L"pp.dat",
+                        dst, FILE_PATH_MAX))
+        return;
+    if (same_path_wide(src, dst)) {
+        MessageBoxW(h, L"不能把存档导出到它自己所在的位置，请换一个文件夹或文件名。",
+                    L"PvZ2 Thyme 设置", MB_OK | MB_ICONWARNING);
+        return;
+    }
+    DWORD err = copy_replace_wide(src, dst);
+    if (err) {
+        file_error(h, L"导出存档", dst, err);
+        return;
+    }
+    wchar_t msg[FILE_PATH_MAX + 256];
+    swprintf(msg, FILE_PATH_MAX + 256, L"已导出存档：\n%ls", dst);
+    MessageBoxW(h, msg, L"PvZ2 Thyme 设置", MB_OK | MB_ICONINFORMATION);
+}
+
+static void import_game_file(HWND h, int is_obb)
+{
+    wchar_t src[FILE_PATH_MAX];
+    const wchar_t *target = is_obb ? g_obb_name_w : L"pvz2.apk";
+    const wchar_t *title = is_obb ? L"选择 Thyme 版 OBB" : L"选择 Thyme 版 APK";
+    const wchar_t *filter = is_obb ? k_filter_obb : k_filter_apk;
+    const wchar_t *what = is_obb ? L"导入 OBB" : L"导入 APK";
+    const wchar_t *label = is_obb ? L"OBB" : L"APK";
+    const wchar_t *ext = is_obb ? L"obb" : L"apk";
+    if (!pick_file_wide(h, title, filter, ext, 0, NULL, src, FILE_PATH_MAX)) return;
+    wchar_t dst[FILE_PATH_MAX];
+    join_win_w(dst, FILE_PATH_MAX, g_game_dir_w, target);
+    if (same_path_wide(src, dst)) {
+        wchar_t msg[FILE_PATH_MAX + 128];
+        swprintf(msg, FILE_PATH_MAX + 128, L"所选文件已经是 Game 文件夹里的 %ls。", target);
+        MessageBoxW(h, msg, L"PvZ2 Thyme 设置", MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+    ULONGLONG size = 0;
+    if (!file_size_wide(src, &size) || size == 0) {
+        MessageBoxW(h, L"所选文件不存在或是空文件，请选择正确的文件。",
+                    L"PvZ2 Thyme 设置", MB_OK | MB_ICONERROR);
+        return;
+    }
+    if (!mkdirs_wide(g_game_dir_w)) {
+        file_error(h, L"创建 Game 文件夹", g_game_dir_w, 0);
+        return;
+    }
+    DWORD err = copy_replace_wide(src, dst);
+    if (err) {
+        file_error(h, what, dst, err);
+        return;
+    }
+    files_refresh();
+    wchar_t msg[FILE_PATH_MAX + 256];
+    swprintf(msg, FILE_PATH_MAX + 256, L"已导入 %ls：\n%ls\n\n文件名已自动改为 %ls。", label, dst, target);
+    MessageBoxW(h, msg, L"PvZ2 Thyme 设置", MB_OK | MB_ICONINFORMATION);
+}
+
+static void build_files_page(HWND p)
+{
+    /* 存档 */
+    add_ruled(p, L"BUTTON", L"存档", BS_GROUPBOX, 10, 8, 500, 164, 0, W_FULL, 0);
+    add(p, L"STATIC", L"存档文件夹", 0, 24, 30, 220, 20, 0);
+    add_ruled(p, L"STATIC", L"", SS_PATHELLIPSIS | SS_NOPREFIX, 24, 52, 346, 20,
+              ID_SAVE_PATH, W_FULL, 0);
+    add_ruled(p, L"BUTTON", L"打开文件夹", BS_PUSHBUTTON, 382, 38, 112, 26, ID_OPEN_SAVES, A_RIGHT, 0);
+    add(p, L"BUTTON", L"导入存档…", BS_PUSHBUTTON, 24, 84, 128, 28, ID_IMPORT_SAVE);
+    add(p, L"BUTTON", L"导出存档…", BS_PUSHBUTTON, 162, 84, 128, 28, ID_EXPORT_SAVE);
+    add_ruled(p, L"STATIC", L"存档文件为 pp.dat。导入会覆盖当前存档（覆盖前会确认，可能导致原存档丢失）；导出会把当前 pp.dat 另存一份。操作前请先退出游戏。",
+              0, 24, 118, 462, 44, 0, W_FULL, 220);
+
+    /* 导入游戏文件 */
+    add_ruled(p, L"BUTTON", L"导入游戏文件", BS_GROUPBOX, 10, 180, 500, 188, 0, W_FULL, 0);
+    add_ruled(p, L"STATIC", L"选择 Thyme 版 APK 和 OBB，程序会自动改名后复制到游戏旁的 Game 文件夹，不必手动改文件名。",
+              0, 24, 202, 462, 36, 0, W_FULL, 220);
+    add(p, L"STATIC", L"游戏 APK", 0, 24, 248, 100, 20, 0);
+    add(p, L"STATIC", L"", 0, 130, 248, 240, 20, ID_APK_STATUS);
+    add_ruled(p, L"BUTTON", L"选择 APK…", BS_PUSHBUTTON, 382, 244, 112, 26, ID_IMPORT_APK, A_RIGHT, 0);
+    add(p, L"STATIC", L"游戏 OBB", 0, 24, 282, 100, 20, 0);
+    add(p, L"STATIC", L"", 0, 130, 282, 240, 20, ID_OBB_STATUS);
+    add_ruled(p, L"BUTTON", L"选择 OBB…", BS_PUSHBUTTON, 382, 278, 112, 26, ID_IMPORT_OBB, A_RIGHT, 0);
+    add(p, L"STATIC", L"Game 文件夹", 0, 24, 316, 220, 20, 0);
+    add_ruled(p, L"STATIC", L"", SS_PATHELLIPSIS | SS_NOPREFIX, 24, 338, 346, 20,
+              ID_GAME_PATH, W_FULL, 0);
+    add_ruled(p, L"BUTTON", L"打开文件夹", BS_PUSHBUTTON, 382, 322, 112, 26, ID_OPEN_GAME, A_RIGHT, 0);
+
+    /* 游戏数据与日志 */
+    add_ruled(p, L"BUTTON", L"游戏数据与日志", BS_GROUPBOX, 10, 376, 500, 66, 0, W_FULL, 0);
+    add(p, L"STATIC", L"pvz2.log 与游戏数据所在文件夹", 0, 24, 394, 250, 20, 0);
+    add_ruled(p, L"STATIC", L"", SS_PATHELLIPSIS | SS_NOPREFIX, 24, 416, 346, 18,
+              ID_DATA_PATH, W_FULL, 0);
+    add_ruled(p, L"BUTTON", L"打开文件夹", BS_PUSHBUTTON, 382, 394, 112, 26, ID_OPEN_DATA, A_RIGHT, 0);
 }
 
 static void show_page(int i)
 {
     for (int j = 0; j < PAGE_COUNT; j++) ShowWindow(g_page[j], j == i ? SW_SHOW : SW_HIDE);
     if (i == ABOUT && g_page[ABOUT]) about_refresh_check_time(g_page[ABOUT]);
+    if (i == FILES && g_page[FILES]) files_refresh();
 }
 
 /* Place one page's controls for the page's current size. Controls sit at their
@@ -953,7 +1306,7 @@ static void build(HWND h)
     RECT rc;
     GetClientRect(h, &rc);
     g_tabs = add(h, WC_TABCONTROLW, L"", WS_CLIPSIBLINGS, 10, 10, 520, 400, ID_TABS);
-    const wchar_t *names[PAGE_COUNT] = { L"常规", L"游戏", L"键盘", L"关于" };
+    const wchar_t *names[PAGE_COUNT] = { L"常规", L"游戏", L"键盘", L"文件", L"关于" };
     for (int i = 0; i < PAGE_COUNT; i++) {
         TCITEMW t = { .mask = TCIF_TEXT, .pszText = (wchar_t *)names[i] };
         SendMessageW(g_tabs, TCM_INSERTITEMW, i, (LPARAM)&t);
@@ -963,12 +1316,15 @@ static void build(HWND h)
     g_page[0] = add_page(h, 10, 10, 520, 400, ID_PAGE_GENERAL);
     g_page[GAMEPLAY] = add_page(h, 10, 10, 520, 400, ID_PAGE_GAMEPLAY);
     g_page[KEYBOARD] = add_page(h, 10, 10, 520, 400, ID_PAGE_KEYBOARD);
+    g_page[FILES] = add_page(h, 10, 10, 520, 400, ID_PAGE_FILES);
     g_page[ABOUT] = add_page(h, 10, 10, 520, 400, ID_PAGE_ABOUT);
     build_general_page(g_page[GENERAL]);
     build_keyboard_page(g_page[KEYBOARD]);
     build_pointer_page(g_page[GAMEPLAY]);
+    build_files_page(g_page[FILES]);
     build_about_page(g_page[ABOUT]);
-    fill_paths(g_page[ABOUT]);
+    files_paths_init();
+    files_refresh();
     /* The pages were sized before their children existed; let them measure
      * their scroll ranges now. */
     for (int i = 0; i < PAGE_COUNT; i++) SendMessageW(g_page[i], WM_SIZE, SIZE_RESTORED, 0);
@@ -1124,9 +1480,13 @@ static LRESULT CALLBACK settings_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             g_check_ticks = 30;
             SetTimer(h, ID_CHECK_TIMER, 1000, NULL);
             return 0;
-        case ID_OPEN_SAVES: ShellExecuteA(h, "open", g_host.saves_dir, NULL, NULL, SW_SHOWNORMAL); return 0;
-        case ID_OPEN_DATA: ShellExecuteA(h, "open", g_host.data_dir, NULL, NULL, SW_SHOWNORMAL); return 0;
-        case ID_OPEN_LOG: ShellExecuteA(h, "open", g_host.data_dir, NULL, NULL, SW_SHOWNORMAL); return 0;
+        case ID_IMPORT_SAVE: import_save_file(h); return 0;
+        case ID_EXPORT_SAVE: export_save_file(h); return 0;
+        case ID_IMPORT_APK: import_game_file(h, 0); return 0;
+        case ID_IMPORT_OBB: import_game_file(h, 1); return 0;
+        case ID_OPEN_SAVES: open_folder_wide(h, g_save_dir_w, 1); return 0;
+        case ID_OPEN_GAME: open_folder_wide(h, g_game_dir_w, 1); return 0;
+        case ID_OPEN_DATA: open_folder_wide(h, g_data_dir_w, 1); return 0;
         case ID_RESTORE: {
             pvz2_settings d;
             pvz2_settings_defaults(&d);

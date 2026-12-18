@@ -43,8 +43,9 @@ typedef struct {
      * the values now. The window has already written the file. */
     void (*apply)(void *user, const pvz2_settings *settings);
     const char *settings_path;   /* the INI file */
-    const char *saves_dir;       /* shown, and opened by "Open saves folder" */
-    const char *data_dir;        /* shown, and opened by "Open game data folder" */
+    const char *saves_dir;       /* the saves root; the game's pp.dat is in its
+                                  * sdcard/Android/data/<package>/files/No_Backup */
+    const char *data_dir;        /* the data folder: the OBB, pvz2.log, Game/ beside the program */
     void *user;
 } pvz2_settings_host;
 

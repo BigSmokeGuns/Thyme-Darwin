@@ -88,7 +88,7 @@ exactly as the Windows zip asks.
 
 ### Step 1: download the game files from the official QQ group or Discord
 
-1. Join the official **Thyme QQ group** and download the Thyme APK and OBB from its group files (群文件). If you do not have the group number or invite link, check the mod author **某个Tony**'s Bilibili page <https://space.bilibili.com/164579608> or the community announcements for the current entry.
+1. Join the official **Thyme QQ group** and download the Thyme APK and OBB from its group files (群文件). If you do not have the group number 687354617 or invite link, check the mod author **某个Tony**'s Bilibili page <https://space.bilibili.com/164579608> or the community announcements for the current entry.
 2. Or join the official Discord: [PvZ2: Thyme Official Server](https://discord.gg/3ZQkWzqVU3) and download the same two files from its resources or downloads channel.
 
 You need two files:

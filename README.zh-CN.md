@@ -81,25 +81,36 @@ GitHub 的 macOS runner 两者都有，所以工作流是常规的构建方式�
 `--slim` 会产出一个不含游戏的 .ipa（约 60 MB）。装好之后，再导入你自己的 APK 和 OBB，
 和 Windows 的 zip 一样。
 
-## 在 iOS 上安装
+## 安装游戏
 
-.ipa 不含游戏。你用 Sideloadly、AltStore 或 Xcode 装好并为自己的设备签名后，
-应用会在首次启动时一步步引导你导入自己的模组副本：
+> 本项目不包含任何游戏文件。Thyme 版 APK 和 OBB 需要你自行从 Thyme 官方社区获取。
 
-1. 打开应用，它先用系统文件选择器要 APK，再要 OBB。
-2. 每个文件都会对照构建时的 SHA-256 校验，错的会被拒绝。
-3. 两个文件都到位后，游戏才开始。
+### 第一步：去官方 QQ 群或者 Discord 下载游戏文件
 
-你也可以通过「文件」App 或 Finder 自己放文件（`UIFileSharingEnabled` 已开启）：
-`Documents/pvz2.apk` 和 `Documents/obb/main.713.com.ea.game.pvz2_thy.obb`。
+1. 加入 **Thyme 官方 QQ 群**，在群文件中下载 Thyme 版 APK 和 OBB（群号或加群入口以作者 **某个Tony** 的 B 站主页 <https://space.bilibili.com/164579608> 或官方社区公告为准）。
+2. 或者加入 **官方 Discord**：[PvZ2: Thyme Official Server](https://discord.gg/3ZQkWzqVU3)，在资源或下载频道下载同样的两个文件。
 
-## 在 Windows 上使用
+你需要两个文件：
 
-从最新发布页下载 Windows x64 便携版 zip，解压到任意文件夹。把 Thyme 的 APK 和 OBB 放进游戏旁的 `Game` 文件夹，
-也可以打开游戏旁的 `PvZ2 Thyme Settings.exe`，在「文件」→「导入游戏文件」里选择这两个文件，程序会自动改名
-（`pvz2.apk` 与 `main.713.com.ea.game.pvz2_thy.obb`），不需要自己改文件名。运行 `PvZ2 Thyme.exe`，首次启动会把游戏代码
-翻译成本机可运行的形式，之后直接打开。设置工具还能改按键、窗口大小和抗锯齿；「文件」页面可以显示并打开存档文件夹
-（存档文件为 `data\...\No_Backup\pp.dat`），导入或导出 `pp.dat`。存档留在 `data\` 里。
+- **Thyme 版 APK**（约 43 MB）：例如 `PvZ2-Thyme-1.0.thy.apk`。APK 的文件名可以不同，Windows 设置工具导入时会自动改名。
+- **Thyme 版 OBB**（约 870 MB）：文件名必须是 `main.713.com.ea.game.pvz2_thy.obb`。
+
+这两个文件要对应当前移植所基于的 **Thyme 1.0.thy（国际版 10.0.1，versionCode 713）**。如果群文件里的版本或文件名不同，请确认 APK 和 OBB 是否匹配。
+
+### 第二步：在 Windows 上安装
+
+1. 到 [Releases](https://github.com/BigSmokeGuns/Thyme-Darwin/releases) 下载最新的 Windows x64 便携版 zip（`PvZ2-Thyme-1.0.thy-<版本>-Windows-x64.zip`），解压到任意文件夹。
+2. 把第一步下载的 APK 和 OBB 放进解压目录里的 `Game` 文件夹；或者打开 `PvZ2 Thyme Settings.exe`，切到「文件」→「导入游戏文件」，分别选择 APK 和 OBB。程序会自动改名并复制到 `Game` 文件夹（`pvz2.apk` 和 `main.713.com.ea.game.pvz2_thy.obb`），不需要自己改文件名。
+3. 双击 `PvZ2 Thyme.exe`。首次启动会把游戏代码翻译成本机可运行的形式，需要等一会儿；之后启动会很快。
+4. 默认按键：`1 2 3 4 Q W E R 5 T` 种子包，`S` 铲子，`Tab` 快进，`F` 植物食物，`Z X C` 强化道具，`Space` 收集阳光，`F11` 全屏，`Ctrl+,` 打开设置。每个按键都可以在设置里修改。
+5. 存档在 `data\` 文件夹里。设置工具的「文件」页可以显示并打开存档文件夹（存档文件为 `data\...\No_Backup\pp.dat`），并导入或导出 `pp.dat`。更新时保留 `data\` 即可保留存档。
+
+### 第三步：在 iPhone / iPad 上安装
+
+1. 到 [Releases](https://github.com/BigSmokeGuns/Thyme-Darwin/releases) 下载 `.ipa`（选择带有 `.ipa` 文件的最新版本；部分 Windows 专用更新不包含 iOS 构建）。
+2. 用 SideStore、AltStore、Sideloadly 或 LiveContainer 把它安装并为自己的设备签名（需要 iOS 15.5 或以上）。
+3. 打开应用，它会用系统文件选择器引导你导入自己的模组副本：先选第一步下载的 APK，再选 OBB。每个文件都会对照构建时的 SHA-256 校验，不对的文件会被拒绝。
+4. 两个文件都到位后游戏就会启动。你也可以通过「文件」App 或 Finder 自己放文件（`UIFileSharingEnabled` 已开启）：`Documents/pvz2.apk` 和 `Documents/obb/main.713.com.ea.game.pvz2_thy.obb`。
 
 ## 一段话讲清原理
 
@@ -112,7 +123,7 @@ GitHub 的 macOS runner 两者都有，所以工作流是常规的构建方式�
 ## 限制
 
 - iOS 15.5 及以上，且 IPA 要用你平时用的方式为你的设备签名。
-- .ipa 不含游戏：你需要自带 APK 和 OBB（见「在 iOS 上安装」）。
+- .ipa 不含游戏：你需要自带 APK 和 OBB（见「安装游戏」）。
 - 可能不完全支持 Android 版的存档。建议开新档。
 - Windows 是 x64 便携版，首次启动时翻译游戏代码，需要等待一会儿。
 - 游戏文件从不进本仓库，以后也不会。你需要自己的模组副本。

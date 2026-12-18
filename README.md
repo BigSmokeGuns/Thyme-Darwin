@@ -82,27 +82,36 @@ On a Mac you already own, the same thing without the workflow:
 `--slim` makes an .ipa with no game in it: about 60 MB. Install it, then bring your own APK and OBB,
 exactly as the Windows zip asks.
 
-## Installing on iOS
+## Installing the game
 
-The .ipa ships no game. After you install it (with Sideloadly, AltStore or Xcode, signing it for
-your device), the app walks you through importing your own copy of the mod on first launch:
+> This project ships no game files. You need to get the Thyme APK and OBB yourself from the official Thyme community.
 
-1. Open the app. It asks for the APK, then the OBB, using the system's file picker.
-2. Each file is checked against the SHA-256 the build was made for; a wrong file is refused.
-3. The game starts once both are in place.
+### Step 1: download the game files from the official QQ group or Discord
 
-You can also drop the files in yourself through the Files app or Finder (`UIFileSharingEnabled` is on):
-`Documents/pvz2.apk` and `Documents/obb/main.713.com.ea.game.pvz2_thy.obb`.
+1. Join the official **Thyme QQ group** and download the Thyme APK and OBB from its group files (群文件). If you do not have the group number or invite link, check the mod author **某个Tony**'s Bilibili page <https://space.bilibili.com/164579608> or the community announcements for the current entry.
+2. Or join the official Discord: [PvZ2: Thyme Official Server](https://discord.gg/3ZQkWzqVU3) and download the same two files from its resources or downloads channel.
 
-## On Windows
+You need two files:
 
-Download the Windows x64 portable zip from the latest release and unpack it anywhere. Put the Thyme
-APK and OBB in the `Game` folder beside the program, or open `PvZ2 Thyme Settings.exe` beside it and
-choose them under 文件 (Files) → 导入游戏文件; the program renames them to `pvz2.apk` and
-`main.713.com.ea.game.pvz2_thy.obb` for you. Run `PvZ2 Thyme.exe`: the first start translates the
-game's code for your PC, and later starts open at once. The settings tool also changes the keys,
-window size and anti-aliasing; its 文件 page shows and opens the save folder, and imports or exports
-the save `pp.dat` in `data\...\No_Backup\pp.dat`. Saves stay in `data\`.
+- **Thyme APK** (about 43 MB), for example `PvZ2-Thyme-1.0.thy.apk`. The APK filename can be different; the Windows settings tool renames it while importing.
+- **Thyme OBB** (about 870 MB). Its filename must be `main.713.com.ea.game.pvz2_thy.obb`.
+
+Both files must match **Thyme 1.0.thy** (international 10.0.1, versionCode 713), which this port is built for. If the version or filenames in the group files look different, make sure the APK and OBB belong together.
+
+### Step 2: install on Windows
+
+1. Download the latest Windows x64 portable zip (`PvZ2-Thyme-1.0.thy-<version>-Windows-x64.zip`) from [Releases](https://github.com/BigSmokeGuns/Thyme-Darwin/releases) and unpack it anywhere.
+2. Put the APK and OBB from Step 1 into the `Game` folder beside the program, or open `PvZ2 Thyme Settings.exe`, go to 文件 (Files) → 导入游戏文件, and pick the APK and OBB. The program renames them to `pvz2.apk` and `main.713.com.ea.game.pvz2_thy.obb` in `Game`; the original filenames do not matter.
+3. Run `PvZ2 Thyme.exe`. The first start translates the game's code for your PC and takes a moment; later starts open at once.
+4. Default keys: `1 2 3 4 Q W E R 5 T` pick seed packets, `S` shovel, `Tab` fast-forward, `F` plant food, `Z X C` power-ups, `Space` collect sun, `F11` full screen, `Ctrl+,` settings. Every key can be changed in Settings.
+5. Saves live in `data\`. The Files page of the settings tool shows and opens the save folder (the save file is `data\...\No_Backup\pp.dat`) and imports or exports `pp.dat`. Keep `data\` when updating to keep your saves.
+
+### Step 3: install on iPhone and iPad
+
+1. Download an `.ipa` from [Releases](https://github.com/BigSmokeGuns/Thyme-Darwin/releases) (pick the newest release that includes an `.ipa`; some Windows-only releases do not have one).
+2. Install it with SideStore, AltStore, Sideloadly or LiveContainer and sign it for your device (iOS 15.5 or later).
+3. Open the app. It walks you through importing your own copy of the mod with the system file picker: pick the APK from Step 1 first, then the OBB. Each file is checked against the SHA-256 the build was made for; a wrong file is refused.
+4. The game starts once both files are in place. You can also drop the files in yourself through the Files app or Finder (`UIFileSharingEnabled` is on): `Documents/pvz2.apk` and `Documents/obb/main.713.com.ea.game.pvz2_thy.obb`.
 
 ## How it works, in one paragraph
 
@@ -116,7 +125,7 @@ OpenSL ES for sound. The host app is thin.
 ## Limits
 
 - iOS 15.5 or later, and the IPA has to be signed for your device with whatever you normally use.
-- The .ipa ships no game: you bring your own APK and OBB (see "Installing on iOS").
+- The .ipa ships no game: you bring your own APK and OBB (see "Installing the game").
 - This save may not be fully compatible with the Android version. Starting a new game is recommended.
 - The Windows build is x64 and portable; its first start translates the game's code on your PC,
   which takes a while.

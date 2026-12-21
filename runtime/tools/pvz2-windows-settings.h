@@ -22,6 +22,7 @@ typedef struct {
     char fast_forward[PVZ2_KEY_NAME_MAX];
     char plant_food[PVZ2_KEY_NAME_MAX];
     char collect_sun[PVZ2_KEY_NAME_MAX];
+    char pause[PVZ2_KEY_NAME_MAX];
     char powerup[PVZ2_POWERUP_COUNT][PVZ2_KEY_NAME_MAX];
     int start_fullscreen;
     int confirm_quit;
@@ -57,8 +58,8 @@ void pvz2_settings_open(HWND owner, pvz2_settings *live, const pvz2_settings_hos
 int pvz2_settings_is_open(void);
 HWND pvz2_settings_window(void);
 
-/* A key's name as the file stores it ("1", "Q", "Space", "Tab", "F1", "Up"),
- * or 0 for a key that cannot be a shortcut (Escape, Return, the modifiers). */
+/* A key's name as the file stores it ("1", "Q", "Space", "Tab", "Esc", "F1", "Up"),
+ * or 0 for a key that cannot be a shortcut (Return, the modifiers). */
 int pvz2_settings_key_name(WPARAM vk, char *out, size_t n);
 
 /* Which shortcut a name means, for the message about a key already in use:

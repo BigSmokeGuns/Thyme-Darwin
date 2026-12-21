@@ -103,7 +103,7 @@ Both files must match **Thyme 1.0.thy** (international 10.0.1, versionCode 713),
 1. Download the latest Windows x64 portable zip (`PvZ2-Thyme-1.0.thy-<version>-Windows-x64.zip`) from [Releases](https://github.com/BigSmokeGuns/Thyme-Darwin/releases) and unpack it anywhere.
 2. Put the APK and OBB from Step 1 into the `Game` folder beside the program, or open `PvZ2 Thyme Settings.exe`, go to 文件 (Files) → 导入游戏文件, and pick the APK and OBB. The program renames them to `pvz2.apk` and `main.713.com.ea.game.pvz2_thy.obb` in `Game`; the original filenames do not matter.
 3. Run `PvZ2 Thyme.exe`. The first start translates the game's code for your PC and takes a moment; later starts open at once.
-4. Default keys: `1 2 3 4 Q W E R 5 T` pick seed packets, `S` shovel, `Tab` fast-forward, `F` plant food, `Z X C` power-ups, `Space` collect sun, `F11` full screen, `Ctrl+,` settings. Every key can be changed in Settings.
+4. Default keys: `1 2 3 4 Q W E R 5 T` pick seed packets, `S` shovel, `Tab` fast-forward, `F` plant food, `Z X C` power-ups, `Space` collect sun, `Esc` pause/resume, `F11` full screen, `Ctrl+,` settings. Every key can be changed in Settings.
 5. Saves live in `data\`. The Files page of the settings tool shows and opens the save folder (the save file is `data\...\No_Backup\pp.dat`) and imports or exports `pp.dat`. Keep `data\` when updating to keep your saves.
 
 ### Step 3: install on iPhone and iPad

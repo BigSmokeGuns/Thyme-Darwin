@@ -102,7 +102,7 @@ GitHub 的 macOS runner 两者都有，所以工作流是常规的构建方式�
 1. 到 [Releases](https://github.com/BigSmokeGuns/Thyme-Darwin/releases) 下载最新的 Windows x64 便携版 zip（`PvZ2-Thyme-1.0.thy-<版本>-Windows-x64.zip`），解压到任意文件夹。
 2. 把第一步下载的 APK 和 OBB 放进解压目录里的 `Game` 文件夹；或者打开 `PvZ2 Thyme Settings.exe`，切到「文件」→「导入游戏文件」，分别选择 APK 和 OBB。程序会自动改名并复制到 `Game` 文件夹（`pvz2.apk` 和 `main.713.com.ea.game.pvz2_thy.obb`），不需要自己改文件名。
 3. 双击 `PvZ2 Thyme.exe`。首次启动会把游戏代码翻译成本机可运行的形式，需要等一会儿；之后启动会很快。
-4. 默认按键：`1 2 3 4 Q W E R 5 T` 种子包，`S` 铲子，`Tab` 快进，`F` 植物食物，`Z X C` 强化道具，`Space` 收集阳光，`F11` 全屏，`Ctrl+,` 打开设置。每个按键都可以在设置里修改。
+4. 默认按键：`1 2 3 4 Q W E R 5 T` 种子包，`S` 铲子，`Tab` 快进，`F` 植物食物，`Z X C` 强化道具，`Space` 收集阳光，`Esc` 暂停/继续，`F11` 全屏，`Ctrl+,` 打开设置。每个按键都可以在设置里修改。
 5. 存档在 `data\` 文件夹里。设置工具的「文件」页可以显示并打开存档文件夹（存档文件为 `data\...\No_Backup\pp.dat`），并导入或导出 `pp.dat`。更新时保留 `data\` 即可保留存档。
 
 ### 第三步：在 iPhone / iPad 上安装

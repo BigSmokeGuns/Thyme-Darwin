@@ -237,6 +237,11 @@ static bool shortcut(WPARAM vk)
 {
     char name[PVZ2_KEY_NAME_MAX];
     if (!pvz2_settings_key_name(vk, name, sizeof(name))) return false;
+    if (key_matches(g_settings.pause, name)) {
+        tl_log_line("windows: shortcut \"%s\": pause / resume / back", name);
+        tl_pvz2_request_escape();
+        return true;
+    }
     for (int i = 0; i < PVZ2_SLOT_COUNT; i++) {
         if (key_matches(g_settings.slot[i], name)) {
             tl_log_line("windows: shortcut \"%s\": seed packet %d", name, i + 1);
@@ -281,7 +286,14 @@ static bool key_down(WPARAM vk, LPARAM lp)
     if (!atomic_load(&g_ready)) return false;
     bool repeat = (lp & (1 << 30)) != 0;
     switch (vk) {
-    case VK_ESCAPE: tl_pvz2_request_escape(); return true;                 /* Android's Back */
+    case VK_ESCAPE:
+        /* Escape still dismisses the game's text input. In normal play the
+         * configured pause key owns the old pause/resume/back action. */
+        if (tl_pvz2_keyboard_showing()) {
+            if (!repeat) tl_pvz2_request_escape();
+            return true;
+        }
+        break;
     case VK_RETURN: tl_pvz2_key(66, 1); tl_pvz2_key(66, 0); return true;    /* the IME's done */
     case VK_BACK: if (tl_pvz2_keyboard_showing()) { tl_pvz2_text_action(3, ""); return true; } return false;
     default: break;
@@ -3271,7 +3283,10 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         }
         break;
     case WM_KEYDOWN:
-        if (wp == VK_F11) { toggle_fullscreen(!g_fullscreen); return 0; }
+        if (wp == VK_F11 && !pvz2_settings_key_owner(&g_settings, "F11")) {
+            if (!(lp & (1 << 30))) toggle_fullscreen(!g_fullscreen);
+            return 0;
+        }
         if (wp == VK_OEM_COMMA && GetKeyState(VK_CONTROL) < 0) { open_settings(); return 0; }
         /* A seed key picks a plant without a mouse move, so arm the timer
          * here; WM_MOUSEMOVE would otherwise be the only way back. The game
@@ -3282,6 +3297,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         if (key_down(wp, lp)) return 0;
         break;
     case WM_SYSKEYDOWN:
+        if (wp == VK_F10 && GetKeyState(VK_MENU) >= 0 && key_down(wp, lp)) return 0;
         /* Alt+Enter: full screen, as every game has it. Alt alone opens the
          * window menu, which is where Settings... lives. */
         if (wp == VK_RETURN && (GetKeyState(VK_MENU) < 0)) { toggle_fullscreen(!g_fullscreen); return 0; }

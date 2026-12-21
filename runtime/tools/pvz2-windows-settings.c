@@ -43,6 +43,7 @@ void pvz2_settings_defaults(pvz2_settings *s)
     snprintf(s->fast_forward, sizeof(s->fast_forward), "%s", PVZ2_DEFAULT_FAST_FORWARD_KEY);
     snprintf(s->plant_food, sizeof(s->plant_food), "%s", PVZ2_DEFAULT_PLANT_FOOD_KEY);
     snprintf(s->collect_sun, sizeof(s->collect_sun), "Space");
+    snprintf(s->pause, sizeof(s->pause), "Esc");
     for (int i = 0; i < PVZ2_POWERUP_COUNT; i++)
         snprintf(s->powerup[i], sizeof(s->powerup[i]), "%s", pvz2_default_powerup_keys[i]);
     s->start_fullscreen = 0;
@@ -86,6 +87,7 @@ void pvz2_settings_load(const char *path, pvz2_settings *s)
     ini_string(path, "keys", "fastForward", d.fast_forward, s->fast_forward, sizeof(s->fast_forward));
     ini_string(path, "keys", "plantFood", d.plant_food, s->plant_food, sizeof(s->plant_food));
     ini_string(path, "keys", "collectSun", d.collect_sun, s->collect_sun, sizeof(s->collect_sun));
+    ini_string(path, "keys", "pause", d.pause, s->pause, sizeof(s->pause));
     for (int i = 0; i < PVZ2_POWERUP_COUNT; i++) {
         char key[24];
         snprintf(key, sizeof(key), "powerup%d", i + 1);
@@ -133,6 +135,7 @@ int pvz2_settings_save(const char *path, const pvz2_settings *s)
     WritePrivateProfileStringA("keys", "fastForward", s->fast_forward, path);
     WritePrivateProfileStringA("keys", "plantFood", s->plant_food, path);
     WritePrivateProfileStringA("keys", "collectSun", s->collect_sun, path);
+    WritePrivateProfileStringA("keys", "pause", s->pause, path);
     for (int i = 0; i < PVZ2_POWERUP_COUNT; i++) {
         char key[24];
         snprintf(key, sizeof(key), "powerup%d", i + 1);
@@ -192,6 +195,7 @@ int pvz2_settings_key_name(WPARAM vk, char *out, size_t n)
     switch (vk) {
     case VK_SPACE: named = "Space"; break;
     case VK_TAB: named = "Tab"; break;
+    case VK_ESCAPE: named = "Esc"; break;
     case VK_LEFT: named = "Left"; break;
     case VK_RIGHT: named = "Right"; break;
     case VK_UP: named = "Up"; break;
@@ -211,9 +215,9 @@ int pvz2_settings_key_name(WPARAM vk, char *out, size_t n)
     default: break;
     }
     if (named) { snprintf(out, n, "%s", named); return 1; }
-    /* Return and Escape belong to the game and the settings window; the
-     * modifiers and the lock keys cannot be shortcuts on their own. */
-    if (vk == VK_RETURN || vk == VK_ESCAPE || vk == VK_BACK || vk == VK_DELETE ||
+    /* Return belongs to the game's text input; Backspace and Delete clear a
+     * key field. The modifiers and lock keys cannot be shortcuts on their own. */
+    if (vk == VK_RETURN || vk == VK_BACK || vk == VK_DELETE ||
         vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU ||
         vk == VK_LSHIFT || vk == VK_RSHIFT || vk == VK_LCONTROL || vk == VK_RCONTROL ||
         vk == VK_LMENU || vk == VK_RMENU || vk == VK_LWIN || vk == VK_RWIN ||
@@ -242,6 +246,7 @@ static const char *owner_name(const pvz2_settings *s, const char *name)
     if (s->fast_forward[0] && _stricmp(s->fast_forward, name) == 0) return "快进";
     if (s->plant_food[0] && _stricmp(s->plant_food, name) == 0) return "植物食物";
     if (s->collect_sun[0] && _stricmp(s->collect_sun, name) == 0) return "收集阳光";
+    if (s->pause[0] && _stricmp(s->pause, name) == 0) return "暂停";
     for (int i = 0; i < PVZ2_POWERUP_COUNT; i++)
         if (s->powerup[i][0] && _stricmp(s->powerup[i], name) == 0) {
             static char label[32];
@@ -315,7 +320,7 @@ const char *pvz2_settings_key_owner(const pvz2_settings *s, const char *name)
 enum {
     FIELD_SLOT0 = 0, FIELD_SLOT_LAST = PVZ2_SLOT_COUNT - 1,
     FIELD_SHOVEL, FIELD_PLANT_FOOD, FIELD_FAST_FORWARD,
-    FIELD_POWERUP1, FIELD_POWERUP2, FIELD_POWERUP3, FIELD_COLLECT_SUN, FIELD_COUNT
+    FIELD_POWERUP1, FIELD_POWERUP2, FIELD_POWERUP3, FIELD_COLLECT_SUN, FIELD_PAUSE, FIELD_COUNT
 };
 static const int g_field_ids[FIELD_COUNT] = {
     ID_KEY_BASE + FIELD_SLOT0, ID_KEY_BASE + FIELD_SLOT0 + 1, ID_KEY_BASE + FIELD_SLOT0 + 2,
@@ -324,7 +329,7 @@ static const int g_field_ids[FIELD_COUNT] = {
     ID_KEY_BASE + FIELD_SLOT0 + 9,
     ID_KEY_BASE + FIELD_SHOVEL, ID_KEY_BASE + FIELD_PLANT_FOOD, ID_KEY_BASE + FIELD_FAST_FORWARD,
     ID_KEY_BASE + FIELD_POWERUP1, ID_KEY_BASE + FIELD_POWERUP2,
-    ID_KEY_BASE + FIELD_POWERUP3, ID_KEY_BASE + FIELD_COLLECT_SUN
+    ID_KEY_BASE + FIELD_POWERUP3, ID_KEY_BASE + FIELD_COLLECT_SUN, ID_KEY_BASE + FIELD_PAUSE
 };
 
 enum { GENERAL, GAMEPLAY, KEYBOARD, FILES, ABOUT, PAGE_COUNT };
@@ -418,7 +423,8 @@ static const wchar_t *field_label(int field)
         L"种子包 5", L"种子包 6", L"种子包 7", L"种子包 8",
         L"种子包 9", L"种子包 10",
         L"铲子", L"植物食物", L"快进",
-        L"强化道具 1", L"强化道具 2", L"强化道具 3", L"收集阳光、金币、宝石与植物食物"
+        L"强化道具 1", L"强化道具 2", L"强化道具 3", L"收集阳光、金币、宝石与植物食物",
+        L"暂停"
     };
     return labels[field];
 }
@@ -431,6 +437,7 @@ static void field_get(int field, char *out, size_t n)
     else if (field == FIELD_PLANT_FOOD) v = g_pending.plant_food;
     else if (field == FIELD_FAST_FORWARD) v = g_pending.fast_forward;
     else if (field == FIELD_COLLECT_SUN) v = g_pending.collect_sun;
+    else if (field == FIELD_PAUSE) v = g_pending.pause;
     else if (field == FIELD_POWERUP1) v = g_pending.powerup[0];
     else if (field == FIELD_POWERUP2) v = g_pending.powerup[1];
     else if (field == FIELD_POWERUP3) v = g_pending.powerup[2];
@@ -444,6 +451,7 @@ static char *field_value(int field)
     if (field == FIELD_PLANT_FOOD) return g_pending.plant_food;
     if (field == FIELD_FAST_FORWARD) return g_pending.fast_forward;
     if (field == FIELD_COLLECT_SUN) return g_pending.collect_sun;
+    if (field == FIELD_PAUSE) return g_pending.pause;
     if (field == FIELD_POWERUP1) return g_pending.powerup[0];
     if (field == FIELD_POWERUP2) return g_pending.powerup[1];
     if (field == FIELD_POWERUP3) return g_pending.powerup[2];
@@ -463,8 +471,8 @@ static void field_refresh(HWND field_hwnd, int field)
     SetWindowTextA(field_hwnd, text);
 }
 
-/* One key field: clicking it, or tabbing into it, asks for a key; Escape puts
- * the old one back, Delete clears it, and a key another shortcut already has
+/* One key field: clicking it, or tabbing into it, asks for a key; leaving the
+ * field cancels capture, Delete clears it, and a key another shortcut already has
  * is refused with the name of that shortcut. */
 static LRESULT CALLBACK keyfield_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp,
                                       UINT_PTR id, DWORD_PTR ref)
@@ -474,22 +482,27 @@ static LRESULT CALLBACK keyfield_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp,
     (void)ref;
     switch (msg) {
     case WM_GETDLGCODE: return DLGC_WANTALLKEYS | DLGC_WANTCHARS;
-    case WM_SETFOCUS:
     case WM_LBUTTONDOWN:
+        SetFocus(h);
+        /* Fall through in case this field already has focus. */
+    case WM_SETFOCUS:
         if (field >= 0 && g_capture < 0) {
             g_capture = field;
             SetWindowTextW(h, L"请按一个键…");
-            SetFocus(h);
         }
         return 0;
-    case WM_CHAR: return 0;
-    case WM_KEYDOWN: {
-        if (field < 0 || g_capture != field) return 0;
-        if (wp == VK_ESCAPE) {
+    case WM_KILLFOCUS:
+        if (field >= 0 && g_capture == field) {
             g_capture = -1;
             field_refresh(h, field);
-            return 0;
         }
+        break;
+    case WM_CHAR: return 0;
+    case WM_SYSKEYDOWN:
+        if (wp != VK_F10 || GetKeyState(VK_MENU) < 0) break;
+        /* Windows sends an unmodified F10 as a system key. */
+    case WM_KEYDOWN: {
+        if (field < 0 || g_capture != field) return 0;
         if (wp == VK_DELETE || wp == VK_BACK) {
             field_set(field, "");
             g_capture = -1;
@@ -546,11 +559,12 @@ static void build_keyboard_page(HWND p)
     key_row(p, FIELD_SHOVEL, 22, 206, 96, 56);
     key_row(p, FIELD_PLANT_FOOD, 22, 234, 96, 56);
     key_row(p, FIELD_FAST_FORWARD, 22, 262, 96, 56);
+    key_row(p, FIELD_PAUSE, 22, 290, 96, 56);
     key_row(p, FIELD_POWERUP1, 272, 206, 96, 56);
     key_row(p, FIELD_POWERUP2, 272, 234, 96, 56);
     key_row(p, FIELD_POWERUP3, 272, 262, 96, 56);
     key_row(p, FIELD_COLLECT_SUN, 22, 320, 346, 100);
-    add_ruled(p, L"STATIC", L"点击按键框，然后按下想要的键：字母、数字、标点、空格、Tab、方向键或 F1–F12。Esc 取消，Delete 清除。一个键只能属于一个快捷键。",
+    add_ruled(p, L"STATIC", L"点击按键框，然后按下想要的键：字母、数字、标点、空格、Tab、Esc、方向键或 F1–F12。离开按键框取消，Delete 清除。一个键只能属于一个快捷键。",
               0, 22, 364, 476, 48, 0, W_FULL, 204);
     /* At the right, and at the foot of the page when the page is taller. */
     add_ruled(p, L"BUTTON", L"恢复默认", BS_PUSHBUTTON, 390, 418, 120, 26, ID_RESTORE,
@@ -1496,6 +1510,7 @@ static LRESULT CALLBACK settings_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             memcpy(g_pending.plant_food, d.plant_food, sizeof(d.plant_food));
             memcpy(g_pending.fast_forward, d.fast_forward, sizeof(d.fast_forward));
             memcpy(g_pending.collect_sun, d.collect_sun, sizeof(d.collect_sun));
+            memcpy(g_pending.pause, d.pause, sizeof(d.pause));
             memcpy(g_pending.powerup, d.powerup, sizeof(d.powerup));
             for (int i = 0; i < FIELD_COUNT; i++) {
                 HWND f = GetDlgItem(g_page[KEYBOARD], g_field_ids[i]);

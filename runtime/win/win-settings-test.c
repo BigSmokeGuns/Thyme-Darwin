@@ -18,6 +18,11 @@ int main(void)
     int failed = 0;
     pvz2_settings s;
     pvz2_settings_load(path, &s);
+    char key_name[PVZ2_KEY_NAME_MAX];
+    CHECK(!strcmp(s.pause, "Esc"));
+    CHECK(pvz2_settings_key_name(VK_ESCAPE, key_name, sizeof(key_name)) &&
+          !strcmp(key_name, "Esc"));
+    CHECK(pvz2_settings_key_owner(&s, "esc") != NULL);
     CHECK(!s.adapt_shape && !strcmp(s.fixed_aspect, "display"));
     CHECK(s.confirm_quit);
     CHECK(s.show_level_keys && s.show_cursor_plant && s.cursor_cross_brightness == 45);
@@ -38,6 +43,12 @@ int main(void)
     pvz2_settings_load(path, &s);
     CHECK(s.adapt_shape && !strcmp(s.slot[0], "J") && !*s.shovel);
     CHECK(!strcmp(s.collect_sun, "F9") && !s.show_level_keys && !s.show_cursor_plant && s.cursor_cross_brightness == 71);
+    /* Old INI files still get Escape; a saved binding is loaded independently. */
+    CHECK(!strcmp(s.pause, "Esc"));
+    WritePrivateProfileStringA("keys", "pause", "P", path);
+    pvz2_settings_load(path, &s);
+    CHECK(!strcmp(s.pause, "P") && !pvz2_settings_key_owner(&s, "Esc"));
+    CHECK(pvz2_settings_key_owner(&s, "p") != NULL);
     CHECK(!s.automatic_updates);
     CHECK(s.render_scale == 150);
     CHECK(s.plant_on_press);
@@ -51,6 +62,18 @@ int main(void)
     CHECK(!s.confirm_quit);
     CHECK(s.plant_on_press);
     CHECK(!strcmp(s.slot[0], "J") && !*s.shovel && s.cursor_cross_brightness == 71);
+    CHECK(!strcmp(s.pause, "P"));
+    strcpy(s.pause, "F8");
+    pvz2_settings_save(path, &s);
+    pvz2_settings_load(path, &s);
+    CHECK(!strcmp(s.pause, "F8"));
+    s.pause[0] = 0;
+    pvz2_settings_save(path, &s);
+    pvz2_settings_load(path, &s);
+    CHECK(!*s.pause);
+    pvz2_settings defaults;
+    pvz2_settings_defaults(&defaults);
+    CHECK(!strcmp(defaults.pause, "Esc"));
     CHECK(pvz2_settings_aspect(&s, NULL) == 4.0 / 3.0);
     WritePrivateProfileStringA("window", "resizeMode", NULL, path);
     WritePrivateProfileStringA("window", "adaptShape", NULL, path);

@@ -11,6 +11,7 @@
 #include "husk-tl-bionic.h"
 const char *tl_ld_main_apk(void);
 #include "husk-tl-internal.h"
+#include "husk-tl-ld.h"
 #include "husk-tl-codewrite.h"
 #include "husk-tl-xmem.h"
 
@@ -121,8 +122,7 @@ static const char *synth_content(const char *path, char *buf, size_t n)
     }
     if (!strcmp(path, "/proc/self/maps") || (!strncmp(path, "/proc/", 6) && strstr(path, "/maps") && !strcmp(strstr(path, "/maps"), "/maps"))) {
         size_t tl_ld_maps(char *buf, size_t n, const char *libdir);
-        char dir[1024]; snprintf(dir, sizeof(dir), "%s/lib", tl_data_dir());
-        tl_ld_maps(buf, n, dir);
+        tl_ld_maps(buf, n, TL_ANDROID_NATIVE_LIBRARY_DIR);
         return buf;
     }
     if (!strcmp(path, "/proc/self/status")) {
@@ -595,6 +595,17 @@ static void fill_lib_standin_at(int dirfd, const char *name)
 static int b_open(const char *path, int flags, unsigned mode)
 {
     char buf[1024]; static __thread char content[32768];
+    if (path && !strncmp(path, TL_ANDROID_NATIVE_LIBRARY_DIR "/", sizeof(TL_ANDROID_NATIVE_LIBRARY_DIR))) {
+        uint8_t *bytes = NULL;
+        size_t length = 0;
+        if ((flags & 3) || !tl_ld_apk_library_data(path, &bytes, &length)) {
+            tl_set_guest_errno((flags & 3) ? 13 : 2);
+            return -1;
+        }
+        int fd = synth_file_n(bytes, length);
+        free(bytes);
+        return fd;
+    }
     jar_entry jar;
     if (jar_lookup(path, &jar)) {
         if (!jar.found || jar.dir || (flags & 3) != 0) { tl_set_guest_errno(jar.dir ? 21 : 2); ftrace_open_jar(path, -1); return -1; }

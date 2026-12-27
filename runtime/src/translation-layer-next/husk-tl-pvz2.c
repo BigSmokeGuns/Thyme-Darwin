@@ -24,6 +24,7 @@
 
 #define _DARWIN_C_SOURCE
 #include "husk-tl-pvz2.h"
+#include "husk-tl-pvz2-thyme-guest.h"
 #include "husk-tl-cursor-grid.h"
 #include "husk-tl-cdn.h"
 
@@ -2967,8 +2968,6 @@ static void *guest_code(uint64_t guest_vaddr);
  *     so it stays past that edge too; the pixel covers the blend's rounding). Nothing is drawn.
  * Fewer than 3 corners draw nothing either way. Anything else (and NaNs, huge coordinates, an inverted rect) goes to
  * the game's own code. TL_PVZ2_NO_CLIP_SHORTCUT=1 leaves the game's function alone. */
-#define GUEST_CLIP_DRAW_POLYGON 0x17ddb6c
-#define GUEST_DRAW_PRIMITIVES 0x17dd6f8
 typedef void (*clip_draw_fn)(void *, void *, void *);
 typedef void (*draw_prims_fn)(void *, int, int, void *, int, int);
 static clip_draw_fn g_clip_game;
@@ -3081,7 +3080,6 @@ static bool guest_read(uint64_t addr, void *out, size_t size);
  * so the request comes here from the host's thread and is done in the draw
  * loop. The mode is off by default (the ordinary tap at the shovel's place is
  * what the game expects); 1 is the touch first, 2 is the call. */
-#define GUEST_SHOVEL_ON_MOUSE_DOWN 0x1412478
 
 static atomic_int g_shovel_mode;      /* 0 off, 1 the touch first, 2 the call */
 static atomic_int g_shovel_pending;   /* a request is waiting */
@@ -3094,7 +3092,6 @@ static int g_shovel_touch_down;       /* the down of the touch path */
  *
  * It is off by default: the host's own warning is enough for now, and the
  * guest's function is experimental (the RE lane's MEMORY-WARNING.md). */
-#define GUEST_LOW_MEMORY_WARNING 0x98310c
 static atomic_int g_low_memory_pending;
 static atomic_int g_low_memory_on;
 
@@ -3152,24 +3149,12 @@ static void guest_low_memory_warning(void)
  * event is the game's own pointer-event struct (0x34 bytes, and the int at
  * +0x30 is 0 -- a pointer down).
  */
-#define GUEST_BOARD_GETTER 0xd2c330
-#define GUEST_SEED_BANK 0xae7f1c
-#define GUEST_SEED_BANK_ITEM 0x133b0e0
-#define GUEST_UI_REGISTRY 0x1563c38
-#define GUEST_UI_REF_RESOLVE 0x156c874
-#define GUEST_UI_REF_IS_NULL 0x1552114
-#define GUEST_UI_REF_TYPE 0x1552020
-#define GUEST_UI_POOL 0x156c04c
-#define GUEST_UI_POOL_ITEM 0x1566ca8
-#define GUEST_UI_REF_RELEASE 0x1551ffc
 /* The game's own packet-release decision (R3's static/CURSOR.md): either
  * retire a repeated pick or move the active cursor to pending. Calling
  * abc634 directly skips the same-card cancellation flag set by AddEntity. */
-#define GUEST_CURSOR_RELEASE 0x79efac
 /* The shovel's cursor (ShovelCursor, made by ShovelUI::OnMouseDown at
  * 0x146046c): its input handler (0x1460734) runs the same release decision
  * on a release over its own button, and digs on a release anywhere else. */
-#define GUEST_SHOVEL_CURSOR_VTABLE 0x2629170
 
 static atomic_int g_seed_pick_pending;   /* a slot is waiting */
 static atomic_int g_seed_pick_slot;
@@ -3445,7 +3430,6 @@ static bool guest_widget_shown_raw(void *widget)
  * is 7dec64. WidgetManager::SetBaseModal (1555908) stores the modal at +e0;
  * +c8 is keyboard focus, NOT the modal. All reads/calls run on the game thread.
  * Unknown state fails closed, including a board that is being torn down. */
-#define GUEST_ANY_PAUSED 0x81dc50
 
 /* The predicate itself, without the log: the badge snapshot asks every frame,
  * so it gets the answer and the reason only (the caller logs a transition). */
@@ -3472,12 +3456,12 @@ static uint64_t guest_live_board_probe_raw(bool raw, const char **reason, int *s
     if (board_out) *board_out = board;
     bool reads = raw
         ? (guest_read_bytes_raw(board + 0xe0, &state, sizeof state) &&
-           guest_read_bytes_raw(board + 0x6d0, &pause_registry, sizeof pause_registry) &&
+           guest_read_bytes_raw(board + GUEST_BOARD_PAUSE_REGISTRY, &pause_registry, sizeof pause_registry) &&
            guest_read_bytes_raw(board + 0x20, &manager, sizeof manager) &&
            manager && pause_registry &&
            guest_read_bytes_raw(manager + 0xe0, &modal, sizeof modal))
         : (guest_read_bytes(board + 0xe0, &state, sizeof state) &&
-           guest_read_bytes(board + 0x6d0, &pause_registry, sizeof pause_registry) &&
+           guest_read_bytes(board + GUEST_BOARD_PAUSE_REGISTRY, &pause_registry, sizeof pause_registry) &&
            guest_read_bytes(board + 0x20, &manager, sizeof manager) &&
            manager && pause_registry &&
            guest_read_bytes(manager + 0xe0, &modal, sizeof modal));
@@ -3549,18 +3533,6 @@ static uint64_t guest_live_shortcut_board(const char *what)
  * Never write sun/currency/plant-food counters or object state. Exact vtables
  * exclude rewards, fake coins and other interactive objects:
  * CollectableCoinFake is 0x23bbc18 and is not accepted. */
-#define GUEST_COLLECTABLE_ITERATOR 0x1222c40
-#define GUEST_ITERATOR_HAS_NEXT 0x1563274
-#define GUEST_ITERATOR_REFERENCE 0x156320c
-#define GUEST_ITERATOR_NEXT 0x1563258
-#define GUEST_ITERATOR_DESTROY 0x15630a4
-#define GUEST_COLLECT_REQUEST 0x68bc8c
-#define GUEST_SUN_VALUE 0x7988a4
-#define GUEST_SUN_VTABLE 0x24e1078
-#define GUEST_COIN_VTABLE 0x2508048
-#define GUEST_GEM_VTABLE 0x24e5c38
-#define GUEST_PLANTFOOD_VTABLE 0x2571a38
-#define GUEST_SPROUT_VTABLE 0x2625f10
 
 static uint64_t guest_collectable_from_ref(uint64_t registry, uint64_t *ref, bool *ok)
 {
@@ -3693,9 +3665,6 @@ static void guest_collect_sun(void)
  * three). The holder's width compared with one button's tells how many this
  * level has, whatever scale the app's design space is using.
  */
-#define GUEST_FAST_FORWARD_VTABLE 0x26028b0
-#define GUEST_FAST_FORWARD_TOGGLE  0x88
-#define GUEST_FAST_FORWARD_STATE   0x19a
 #define PVZ2_POWERUP_STEP          98.0
 #define PVZ2_POWERUP_WIDTH         73.0
 #define PVZ2_POWERUP_HEIGHT        73.0
@@ -4161,7 +4130,6 @@ void tl_pvz2_set_native_shovel(int mode)
 
 /* The game's own pause menu (PauseDialog): while it is up it is the widget
  * manager's modal, and its rect -- in the app's own space -- is at +0x44. */
-#define GUEST_PAUSE_DIALOG_VTABLE 0x260ca70
 static bool guest_pause_menu_rect(int *r)
 {
     bool ok = false;
@@ -4651,8 +4619,6 @@ static bool guest_write_u64(uint64_t addr, uint64_t value)
  *
  * The rect is in the app's own space (the game's design size), not in the
  * surface's, so it is scaled before the host taps it. */
-#define GUEST_FIND_WIDGET 0x5f9b70
-#define GUEST_ANCHORED_RECT 0x5fc7b4
 
 static void *guest_code(uint64_t guest_vaddr)
 {
@@ -6778,9 +6744,6 @@ void tl_pvz2_lifecycle_foreground(void) { lifecycle_request(2); }
  *      jobs;
  *   4. the pump, which runs them.
  */
-#define GUEST_DRIVER_GLOBAL 0x26fb488    /* the driver's own global */
-#define GUEST_ORIENTATION_CACHE 0x26ab6b8    /* the orientation the guest believes in */
-#define GUEST_SET_WIDTH_HEIGHT 0x981efc     /* LawnApp::SetWidthHeight(app, height) */
 
 /* The guest's own object: the driver's global holds the driver, and the driver
  * holds the LawnApp at +0x98. */

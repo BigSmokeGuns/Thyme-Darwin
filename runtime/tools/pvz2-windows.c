@@ -64,7 +64,7 @@ void tl_win_mkdirs(const char *path);
 void tl_win_install_crash_handler(void);
 void tl_win_set_saves_dir(const char *dir);
 /* runtime/win/husk-obb-win.c: the game's OBB before the first start. */
-int tl_win_obb_ensure(const char *data_dir, const char *exe_dir);
+#include "../win/husk-obb-win.h"
 
 /* The size the game draws at. It lays out for 1748x804 and picks its HD art from 804 up. The window gets as
  * much of that as the screen has room for, never less than the minimum. While the game starts, its surface
@@ -4238,6 +4238,14 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
 
     /* The game's data before the game: a slim copy carries no OBB and fetches
      * it on the first start, as the Mac and iPad do. */
+    snprintf(g_apk, sizeof(g_apk), "%s", env_or("TL_PVZ2_APK", ""));
+    if (!g_apk[0]) { char p[MAX_PATH + 32]; join(p, sizeof(p), g_exe_dir, "Game/pvz2.apk"); snprintf(g_apk, sizeof(g_apk), "%s", p); }
+    if (!tl_win_apk_validate(g_apk)) {
+        tl_log_line("windows: missing or wrong Thyme APK: %s", g_apk);
+        MessageBoxW(NULL, L"请选择 Thyme 1.0.thy 的正确 APK，通过设置工具导入，或放在 Game/pvz2.apk。",
+                    PVZ2_APP_NAME_W, MB_ICONERROR);
+        return 1;
+    }
     if (!tl_win_obb_ensure(g_data, g_exe_dir)) {
         tl_log_line("windows: the game is not started: its data was not downloaded");
         return 1;
@@ -4252,8 +4260,6 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
     g_show_cursor_plant = g_settings.show_cursor_plant;
     g_cross_brightness = g_settings.cursor_cross_brightness;
 
-    snprintf(g_apk, sizeof(g_apk), "%s", env_or("TL_PVZ2_APK", "")); 
-    if (!g_apk[0]) { char p[MAX_PATH + 32]; join(p, sizeof(p), g_exe_dir, "Game/pvz2.apk"); snprintf(g_apk, sizeof(g_apk), "%s", p); }
     snprintf(g_egl, sizeof(g_egl), "%s", env_or("TL_ANGLE_EGL", ""));
     if (!g_egl[0]) { char p[MAX_PATH + 32]; join(p, sizeof(p), g_exe_dir, "libEGL.dll"); snprintf(g_egl, sizeof(g_egl), "%s", p); }
     snprintf(g_gles, sizeof(g_gles), "%s", env_or("TL_ANGLE_GLES", ""));

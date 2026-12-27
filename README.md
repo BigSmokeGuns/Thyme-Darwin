@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/BigSmokeGuns/Thyme-AT"><img alt="Game version" src="https://img.shields.io/badge/PvZ2%20Thyme-1.0.thy-2ea44f"></a>
   <a href="https://github.com/BigSmokeGuns/Thyme-Darwin/actions/workflows/thyme.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/BigSmokeGuns/Thyme-Darwin/thyme.yml?label=build"></a>
-  <a href="https://github.com/BigSmokeGuns/Thyme-Darwin/blob/thyme-1.0.thy/LICENSE"><img alt="Licence" src="https://img.shields.io/badge/licence-GPL--2.0-8a3ffc"></a>
+  <a href="https://github.com/BigSmokeGuns/Thyme-Darwin/blob/thyme-0.1.0/LICENSE"><img alt="Licence" src="https://img.shields.io/badge/licence-GPL--2.0-8a3ffc"></a>
 </p>
 
 <p align="center">
@@ -47,6 +47,8 @@ That work lives in [Thyme-AT](https://github.com/BigSmokeGuns/Thyme-AT): `tools/
 evidence for every address in `docs/reports/f1-guest-map.md` there.
 
 ## Status
+
+**0.3.0 is under development.** Windows and iOS are being rebuilt from the same source revision. The following results describe previous releases; the new builds require smoke and device acceptance.
 
 | | |
 |---|---|

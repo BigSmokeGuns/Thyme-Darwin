@@ -8,20 +8,18 @@
 # .ipa sit under one tag, v0.1.1, so a player picks a version and finds both in it.
 # Each platform's build calls this when it has its file. The first call makes the
 # release -- as a draft, so nobody meets a version that has only half of it -- and the
-# call that brings the last platform's file publishes it.
+# last call collects both files for manual device acceptance.
 #
 # The page itself is scripts/release-notes.py's: release-notes/<version>.md as What's
 # new, the changes since the last tag, and release-notes/footer.md with the downloads
 # table, filled from the files actually attached.
 #
 # Environment:
-#   PLATFORMS  the platforms a release waits for (default "windows ios"); a version
-#              that ships one of them passes just that one
 #   GH_TOKEN, GITHUB_REPOSITORY, and gh on PATH
 set -euo pipefail
 H="$(cd "$(dirname "$0")" && pwd)"
 . "$H/app-version.sh"
-PLATFORMS="${PLATFORMS:-windows ios}"
+PLATFORMS="windows ios"
 
 [ $# -gt 0 ] || { echo "publish-release: name at least one file" >&2; exit 2; }
 for f in "$@"; do
@@ -34,11 +32,19 @@ REPO="${GITHUB_REPOSITORY:-BigSmokeGuns/Thyme-Darwin}"
 
 # A draft before its files, so a version that is half-built is not on the releases page.
 gh release view "$TAG" >/dev/null 2>&1 || \
-    gh release create "$TAG" --draft --prerelease --title "$TITLE" \
+    gh release create "$TAG" --draft --prerelease --target "$(git rev-parse HEAD)" --title "$TITLE" \
         --notes "PvZ2: Thyme $APP_VERSION, being published." || \
     gh release view "$TAG" >/dev/null   # both platforms published at once: the other one made it
 
+release_commit="$(gh release view "$TAG" --json targetCommitish --jq .targetCommitish)"
+[ "$release_commit" = "$(git rev-parse HEAD)" ] || { echo "publish-release: draft belongs to another source commit" >&2; exit 1; }
+[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ] || { echo "publish-release: release is already public" >&2; exit 1; }
+
 for f in "$@"; do
+    case "$(basename "$f")" in
+        "PvZ2-Thyme-$GAME_VERSION-$APP_VERSION-Windows-x64.zip"|"PvZ2-Thyme-$GAME_VERSION-$APP_VERSION-iOS.ipa") ;;
+        *) echo "publish-release: unexpected asset name $f" >&2; exit 1 ;;
+    esac
     echo "publish-release: $TAG <- $(basename "$f")"
     gh release upload "$TAG" "$f" --clobber
 done
@@ -79,8 +85,8 @@ for p in $PLATFORMS; do
 done
 
 if [ -z "$missing" ]; then
-    gh release edit "$TAG" --draft=false --prerelease
-    echo "publish-release: $TAG is published, with every platform's file"
+    echo "Both platform builds are attached. Release remains draft pending device acceptance."
+    echo "publish-release: $TAG has both platform files"
 else
     echo "publish-release: $TAG stays a draft until:$missing"
 fi

@@ -43,7 +43,7 @@ permissions:
 jobs:
   build:
     name: Build
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@v7
@@ -72,7 +72,7 @@ jobs:
           else
             # Verified against the hashes in the game description: a replaced or
             # truncated asset fails here, by name and by digest.
-            python3 scripts/fetch-inputs.py "$RUNNER_TEMP/inputs" | tee "$log"
+            python3 scripts/fetch-inputs.py "$RUNNER_TEMP/inputs" --apk-only | tee "$log"
             grep -E '^(apk|obb)=' "$log" >> "$GITHUB_OUTPUT"
           fi
           sed 's/^/    /' "$GITHUB_OUTPUT"
@@ -100,7 +100,7 @@ jobs:
           # The .ipa ships no game: the player imports their own APK and OBB, the way the
           # Windows zip does. --slim drops both from the bundle; the OBB's links, size and
           # sha256 stay in the app's Info.plist so it can fetch the OBB for the player.
-          ./build.sh "${platforms[@]}" --slim --apk "$APK" --obb "$OBB" --out out
+          ./build.sh "${platforms[@]}" --slim --apk "$APK" --out out
 
       - name: What came out
         run: |

@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/BigSmokeGuns/Thyme-AT"><img alt="Game version" src="https://img.shields.io/badge/PvZ2%20Thyme-1.0.thy-2ea44f"></a>
   <a href="https://github.com/BigSmokeGuns/Thyme-Darwin/actions/workflows/thyme.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/BigSmokeGuns/Thyme-Darwin/thyme.yml?label=build"></a>
-  <a href="https://github.com/BigSmokeGuns/Thyme-Darwin/blob/thyme-1.0.thy/LICENSE"><img alt="Licence" src="https://img.shields.io/badge/licence-GPL--2.0-8a3ffc"></a>
+  <a href="https://github.com/BigSmokeGuns/Thyme-Darwin/blob/thyme-0.1.0/LICENSE"><img alt="Licence" src="https://img.shields.io/badge/licence-GPL--2.0-8a3ffc"></a>
 </p>
 
 <p align="center">
@@ -47,6 +47,8 @@ Mach-O 库，以及一个不需要 Java 虚拟机就能回应游戏 Java 与 Ope
 每个地址的证据在它的 `docs/reports/f1-guest-map.md`。
 
 ## 状态
+
+**0.3.0 正在重建。** Windows 与 iOS 将从同一源码提交构建。下表记录的是旧版结果，新版需通过冒烟与设备验收。
 
 | | |
 |---|---|

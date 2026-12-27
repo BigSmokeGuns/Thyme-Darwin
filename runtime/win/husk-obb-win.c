@@ -8,7 +8,7 @@
  * progress, with a message naming the file and where it belongs when it is
  * missing or wrong.
  *
- * The player brings the OBB: it is the mod's own data, 870 MB, and this
+ * The player brings the OBB: it is the mod's own data, 1.17 GB, and this
  * repository ships none of it. Game/<name> beside the .exe is enough
  * (TL_PVZ2_OBB names another path).
  */
@@ -24,6 +24,7 @@
 
 #include "husk-obb-win.h"
 #include "../tools/pvz2-game.h"
+#include "../tools/pvz2-file-hash-win.h"
 #include "pvz2-windows-darkmode.h"
 #include "pvz2-windows-identity.h"
 
@@ -86,37 +87,20 @@ static int enough_space(void)
 
 static int sha256_file(const char *path, char out[65], long long *bytes)
 {
-    BCRYPT_ALG_HANDLE alg = NULL;
-    BCRYPT_HASH_HANDLE hash = NULL;
-    PUCHAR obj = NULL;
-    unsigned char *buf = NULL;
-    int ok = 0;
-    out[0] = 0;
-    *bytes = 0;
-    if (BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, NULL, 0) < 0) return 0;
-    DWORD obj_len = 0, got = 0;
-    if (BCryptGetProperty(alg, BCRYPT_OBJECT_LENGTH, (PUCHAR)&obj_len, sizeof(obj_len), &got, 0) < 0) goto done;
-    obj = malloc(obj_len);
-    if (!obj || BCryptCreateHash(alg, &hash, obj, obj_len, NULL, 0, 0) < 0) goto done;
-    buf = malloc(8u << 20);
-    FILE *f = buf ? fopen(path, "rb") : NULL;
-    if (!f) goto done;
-    size_t n;
-    while ((n = fread(buf, 1, 8u << 20, f)) > 0) {
-        if (BCryptHashData(hash, buf, (ULONG)n, 0) < 0) { fclose(f); goto done; }
-        *bytes += (long long)n;
-    }
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    int ok = pvz2_sha256_stream(f, out, bytes);
     fclose(f);
-    unsigned char md[32];
-    if (BCryptFinishHash(hash, md, sizeof(md), 0) < 0) goto done;
-    for (int i = 0; i < 32; i++) snprintf(out + i * 2, 3, "%02x", md[i]);
-    ok = 1;
-done:
-    if (hash) BCryptDestroyHash(hash);
-    if (alg) BCryptCloseAlgorithmProvider(alg, 0);
-    free(buf);
-    free(obj);
     return ok;
+}
+
+int tl_win_apk_validate(const char *path)
+{
+    if (file_size(path) != PVZ2_APK_SIZE) return 0;
+    char hex[65];
+    long long size = 0;
+    return sha256_file(path, hex, &size) &&
+           size == PVZ2_APK_SIZE && _stricmp(hex, PVZ2_APK_SHA256) == 0;
 }
 
 static int check_and_place(char *why, size_t whyn)
@@ -132,7 +116,6 @@ static int check_and_place(char *why, size_t whyn)
         snprintf(why, whyn, "The copy was damaged.");
         return 0;
     }
-    DeleteFileA(D.final);
     if (!MoveFileExA(D.part, D.final, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
         tl_log_line("windows: the OBB could not be put in place (%lu)", GetLastError());
         snprintf(why, whyn, "The game's data could not be saved.");
@@ -376,7 +359,7 @@ static void build_window(void)
     D.bar = CreateWindowExW(0, PROGRESS_CLASSW, NULL, WS_CHILD | WS_VISIBLE,
                             scaled(20), scaled(50), scaled(420), scaled(22), D.win, NULL, inst, NULL);
     SendMessageW(D.bar, PBM_SETRANGE32, 0, 1000);
-    D.detail = CreateWindowExW(0, L"STATIC", L"The first start copies the game's data (870 MB) out of the Game folder once.",
+    D.detail = CreateWindowExW(0, L"STATIC", L"首次启动会从 Game 文件夹复制约 1.17 GB 的游戏数据。",
                                WS_CHILD | WS_VISIBLE | SS_LEFT,
                                scaled(20), scaled(82), scaled(420), scaled(44), D.win, NULL, inst, NULL);
     SendMessageW(D.detail, WM_SETFONT, (WPARAM)font, TRUE);

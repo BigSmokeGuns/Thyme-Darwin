@@ -635,6 +635,16 @@ size_t __strlen_chk(const char *s, size_t n)
     return len;
 }
 
+char *__strchr_chk(const char *s, int c, size_t n)
+{
+    for (; n; --n, ++s) {
+        if ((unsigned char)*s == (unsigned char)c) return (char *)s;
+        if (!*s) return NULL;
+    }
+    __chk_fail();
+    return NULL;
+}
+
 void *__memcpy_chk(void *dst, const void *src, size_t n, size_t dstlen)
 {
     if (n > dstlen) __chk_fail();
@@ -1973,8 +1983,10 @@ static int husk_hook_install(char *stub, void *replacement, void **trampoline,
                              void *site, const char *what)
 {
     void **slot = (void **)(stub + husk_hook_delta(stub, HOOK_SLOT_DELTA));
+    void *previous = *slot;
     *slot = replacement;
-    if (trampoline) *trampoline = stub + husk_hook_delta(stub, HOOK_TRAMP_DELTA);
+    if (trampoline) *trampoline = previous && previous != replacement ? previous :
+                                  stub + husk_hook_delta(stub, HOOK_TRAMP_DELTA);
     if (getenv("HUSK_HOOK_TRACE"))
         husk_shim_logf("hook: %s -> %p (site %p, slot %p, tramp %p)\n", what, replacement,
                        site, (void *)slot, trampoline ? *trampoline : NULL);

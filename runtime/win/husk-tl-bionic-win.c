@@ -486,6 +486,7 @@ static void *b_signal(int sig, void *h)
     return o;
 }
 static int b_sigfillset(uint64_t *s) { *s = ~0ull; return 0; }
+static int b_sigemptyset(uint64_t *s) { *s = 0; return 0; }
 static int b_sigdelset(uint64_t *s, int sig) { if (sig > 0 && sig <= 64) *s &= ~(1ull << (sig - 1)); return 0; }
 static int b_sigprocmask(int how, const uint64_t *set, uint64_t *old) { (void)how; (void)set; if (old) *old = 0; return 0; }
 static int b_raise(int sig)
@@ -677,7 +678,7 @@ const tl_bionic_entry tl_tab_win_core[] = {
     TL_WRAP("__cxa_atexit", b___cxa_atexit), TL_WRAP("__cxa_finalize", b___cxa_finalize),
     TL_WRAP("__cxa_thread_atexit_impl", b___cxa_thread_atexit_impl),
     TL_WRAP("__register_atfork", b___register_atfork), TL_WRAP("pthread_atfork", b___register_atfork),
-    TL_WRAP("sigaction", b_sigaction), TL_WRAP("signal", b_signal), TL_WRAP("sigfillset", b_sigfillset),
+    TL_WRAP("sigaction", b_sigaction), TL_WRAP("signal", b_signal), TL_WRAP("sigfillset", b_sigfillset), TL_WRAP("sigemptyset", b_sigemptyset),
     TL_WRAP("sigdelset", b_sigdelset), TL_WRAP("sigprocmask", b_sigprocmask), TL_WRAP("raise", b_raise),
     TL_WRAP("syscall", tl_va_syscall), TL_WRAP("getauxval", b_getauxval), TL_WRAP("sysconf", b_sysconf),
     TL_WRAP("getentropy", b_getentropy), TL_WRAP("rand", b_rand), TL_WRAP("srand", b_srand),

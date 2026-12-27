@@ -94,7 +94,7 @@ if [ "$target" = game ] || [ "$target" = game-portable ] || [ "$target" = settin
 fi
 if [ "$target" = settings-tool ]; then
     # The settings tool is a program of its own: no game, no recompiler, no zlib.
-    $CXX $CXX_RT -o "$EXE" $OBJS $LDX $UPD_LIBS -lpsapi -lws2_32 -Wl,--error-limit=0
+    $CXX $CXX_RT -o "$EXE" $OBJS $LDX $UPD_LIBS -lpsapi -lws2_32 -lbcrypt -Wl,--error-limit=0
 else
     L="$SNX/build/lib"
     $CXX $CXX_RT -o "$EXE" $OBJS -Wl,--start-group "$L/recompiler/libscarletnx-recompiler.a" "$L/recompiler/libsnx_recompiler_core.a" \

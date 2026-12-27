@@ -2,7 +2,10 @@
 #ifndef HUSK_OBB_WIN_H
 #define HUSK_OBB_WIN_H
 
-/* Make sure the game's OBB is in <data>/sdcard/Android/obb/com.ea.game.pvz2_rfl,
+/* Check the APK against the exact build expected by the runtime. */
+int tl_win_apk_validate(const char *path);
+
+/* Make sure the game's OBB is in <data>/sdcard/Android/obb/<package>,
  * downloading it first if it is not (or is another version's). Shows a small
  * window with a progress bar while it runs. Returns 1 when the game may start,
  * 0 when the player cancelled. */

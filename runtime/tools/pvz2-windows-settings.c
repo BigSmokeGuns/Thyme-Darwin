@@ -29,6 +29,7 @@
 #include "pvz2-windows-identity.h"
 #include "pvz2-windows-updates.h"
 #include "pvz2-game.h"
+#include "pvz2-file-hash-win.h"
 
 #pragma comment(lib, "comctl32.lib")
 
@@ -969,7 +970,7 @@ static void files_refresh(void)
         wchar_t status[96];
         ULONGLONG size = 0;
         if (!file_size_wide(paths[i], &size)) wcscpy(status, L"未导入");
-        else if (!size) wcscpy(status, L"文件为空（0 字节）");
+        else if (size != (ULONGLONG)(i ? PVZ2_OBB_SIZE : PVZ2_APK_SIZE)) wcscpy(status, L"文件大小不匹配");
         else {
             int tenths = (int)((size * 10 + 524288) / 1048576);
             swprintf(status, 96, L"已导入（%d.%d MB）", tenths / 10, tenths % 10);
@@ -1144,6 +1145,22 @@ static void export_save_file(HWND h)
     MessageBoxW(h, msg, L"PvZ2 Thyme 设置", MB_OK | MB_ICONINFORMATION);
 }
 
+/* A file selected under any name or Unicode path must match the configured build. */
+static int validate_game_file(const wchar_t *path, int is_obb)
+{
+    const long long expected_size = is_obb ? PVZ2_OBB_SIZE : PVZ2_APK_SIZE;
+    const char *expected_hash = is_obb ? PVZ2_OBB_SHA256 : PVZ2_APK_SHA256;
+    ULONGLONG size = 0;
+    if (!file_size_wide(path, &size) || size != (ULONGLONG)expected_size) return 0;
+    FILE *file = _wfopen(path, L"rb");
+    if (!file) return 0;
+    char digest[65];
+    long long hashed = 0;
+    int ok = pvz2_sha256_stream(file, digest, &hashed);
+    fclose(file);
+    return ok && hashed == expected_size && !_stricmp(digest, expected_hash);
+}
+
 static void import_game_file(HWND h, int is_obb)
 {
     wchar_t src[FILE_PATH_MAX];
@@ -1154,6 +1171,14 @@ static void import_game_file(HWND h, int is_obb)
     const wchar_t *label = is_obb ? L"OBB" : L"APK";
     const wchar_t *ext = is_obb ? L"obb" : L"apk";
     if (!pick_file_wide(h, title, filter, ext, 0, NULL, src, FILE_PATH_MAX)) return;
+    HCURSOR old = SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
+    int valid = validate_game_file(src, is_obb);
+    SetCursor(old);
+    if (!valid) {
+        MessageBoxW(h, L"文件校验失败，请选择 Thyme 1.0.thy 对应的完整 APK 或 OBB。",
+                    PVZ2_APP_NAME_W, MB_OK | MB_ICONERROR);
+        return;
+    }
     wchar_t dst[FILE_PATH_MAX];
     join_win_w(dst, FILE_PATH_MAX, g_game_dir_w, target);
     if (same_path_wide(src, dst)) {
@@ -1162,17 +1187,23 @@ static void import_game_file(HWND h, int is_obb)
         MessageBoxW(h, msg, L"PvZ2 Thyme 设置", MB_OK | MB_ICONINFORMATION);
         return;
     }
-    ULONGLONG size = 0;
-    if (!file_size_wide(src, &size) || size == 0) {
-        MessageBoxW(h, L"所选文件不存在或是空文件，请选择正确的文件。",
-                    L"PvZ2 Thyme 设置", MB_OK | MB_ICONERROR);
-        return;
-    }
     if (!mkdirs_wide(g_game_dir_w)) {
         file_error(h, L"创建 Game 文件夹", g_game_dir_w, 0);
         return;
     }
-    DWORD err = copy_replace_wide(src, dst);
+    /* Keep the current game file valid if the copy fails or the source changes. */
+    wchar_t temp[FILE_PATH_MAX];
+    if (!GetTempFileNameW(g_game_dir_w, L"pvz", 0, temp)) {
+        file_error(h, what, dst, GetLastError());
+        return;
+    }
+    old = SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
+    DWORD err = 0;
+    if (!CopyFileW(src, temp, FALSE)) err = GetLastError();
+    else if (!validate_game_file(temp, is_obb)) err = ERROR_CRC;
+    else if (!MoveFileExW(temp, dst, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) err = GetLastError();
+    DeleteFileW(temp);
+    SetCursor(old);
     if (err) {
         file_error(h, what, dst, err);
         return;

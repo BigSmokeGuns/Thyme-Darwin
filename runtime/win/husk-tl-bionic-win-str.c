@@ -54,6 +54,15 @@ static int b_strcoll_l(const char *a, const char *b, void *l) { (void)l; return 
 static size_t b_strxfrm_l(char *d, const char *s, size_t n, void *l) { (void)l; size_t len = strlen(s); if (n) { size_t k = len < n - 1 ? len : n - 1; memcpy(d, s, k); d[k] = 0; } return len; }
 static void *b___memmove_chk(void *d, const void *s, size_t n, size_t dn) { (void)dn; return memmove(d, s, n); }
 static size_t b___strlen_chk(const char *s, size_t n) { (void)n; return strlen(s); }
+static char *b___strchr_chk(const char *s, int c, size_t n)
+{
+    for (; n; --n, ++s) {
+        if ((unsigned char)*s == (unsigned char)c) return (char *)s;
+        if (!*s) return NULL;
+    }
+    tl_log_line("bionic: __strchr_chk scanned past the buffer");
+    abort();
+}
 
 /* FORTIFY's checked copies: bionic has them, Windows' C library does not, and libPVZ2's build
  * sets _FORTIFY_SOURCE, so its own loads and stores go through these. Called with the length
@@ -562,6 +571,7 @@ const tl_bionic_entry tl_tab_win_str[] = {
     TL_WRAP("strtok_r", b_strtok_r), TL_WRAP("strcoll_l", b_strcoll_l), TL_WRAP("strxfrm_l", b_strxfrm_l),
     TL_WRAP("strerror", b_strerror), TL_WRAP("strerror_r", b_strerror_r),
     TL_WRAP("__memmove_chk", b___memmove_chk), TL_WRAP("__strlen_chk", b___strlen_chk),
+    TL_WRAP("__strchr_chk", b___strchr_chk),
     TL_WRAP("__memcpy_chk", b___memcpy_chk), TL_WRAP("__memset_chk", b___memset_chk),
     TL_WRAP("__strcpy_chk", b___strcpy_chk), TL_WRAP("__strncpy_chk", b___strncpy_chk),
     TL_WRAP("__strcat_chk", b___strcat_chk), TL_WRAP("__stpcpy_chk", b___stpcpy_chk),

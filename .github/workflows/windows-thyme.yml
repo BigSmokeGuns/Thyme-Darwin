@@ -25,11 +25,6 @@ on:
         description: "Skip the smoke test"
         type: boolean
         default: false
-      platforms:
-        description: 'Platforms the release waits for ("windows ios", or "windows" for a Windows-only version)'
-        type: string
-        default: "windows ios"
-
 # A second dispatch while one is still waiting cancels the first: the wait for a macOS
 # runner is longer than the build itself, so a stale queued run costs the next one its turn.
 concurrency:
@@ -74,23 +69,16 @@ jobs:
             done
           fi
 
-      # The program's icon is the game's own, out of the APK: nothing of the game is kept in the
-      # repository. Not fatal -- the .ico in the repository stands in if this cannot run.
-      # sips (macOS) scales the game's own PNG into the seven sizes; on Linux the repository's
-      # .ico, made from the same picture, is what the build links.
+      # Generate the icon from the verified APK on the actual Linux build runner.
       - name: The game's icon
-        if: runner.os == 'macOS'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          apk="$(python3 -c 'import json,glob;print(json.load(open(glob.glob("data/game-*.json")[0]))["inputs"]["apk_asset"])')"
-          id="$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
-            --jq ".[] | select(.draft and .tag_name == \"build-inputs\") | .assets[] | select(.name == \"$apk\") | .id" | head -1)"
-          if [ -z "$id" ]; then echo "no $apk in the draft release: the icon stays the one in the repository"; exit 0; fi
-          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "$RUNNER_TEMP/thyme.apk"
-          bash runtime/win/make-icon.sh "$RUNNER_TEMP/thyme.apk" runtime/win/pvz2.ico \
-            || echo "make-icon.sh failed: the icon stays the one in the repository"
+          python3 scripts/fetch-inputs.py "$RUNNER_TEMP/inputs" --apk-only | tee "$RUNNER_TEMP/inputs.log"
+          apk="$(sed -n 's/^apk=//p' "$RUNNER_TEMP/inputs.log")"
+          sudo apt-get install -y -qq python3-pil
+          /usr/bin/python3 runtime/win/make-icon.py "$apk" runtime/win/pvz2.ico
           ls -l runtime/win/pvz2.ico
 
       # The sysroot, zlib and ScarletNX's recompiler: the slow half, and the half that
@@ -131,24 +119,27 @@ jobs:
           name: thyme-windows-x64-program
           path: cross
 
-      # ANGLE is built once per pin by "ANGLE for Windows", not here: the last run that
-      # succeeded has the DLLs this program links against.
+      # Reuse the ANGLE workflow artifact matching the pinned source commit.
       - name: ANGLE
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/angle-windows.yml/runs?status=success&per_page=1" \
-            --jq '.workflow_runs[0].id')"
-          [ -n "$run" ] || { echo "no successful ANGLE for Windows run" >&2; exit 1; }
-          id="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" \
-            --jq '.artifacts[] | select(.name == "angle-windows-x64" and (.expired | not)) | .id' | head -1)"
-          [ -n "$id" ] || { echo "run $run has no angle-windows-x64 artifact that has not expired" >&2; exit 1; }
-          echo "ANGLE from run $run, artifact $id"
-          mkdir -p prebuilt/win-x64
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > angle.zip
-          unzip -q -o angle.zip -d prebuilt/win-x64
-          ls -l prebuilt/win-x64
+          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/angle-windows.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].id')"
+          id=""
+          if [ -n "$run" ] && [ "$run" != null ]; then
+            id="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.name == "angle-windows-x64" and (.expired | not)) | .id' | head -1)"
+          fi
+          if [ -n "$id" ]; then
+            mkdir -p prebuilt/win-x64
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > angle.zip
+            unzip -q -o angle.zip -d prebuilt/win-x64
+          else
+            bash runtime/win/fetch-angle.sh x64
+          fi
+          expected="$(grep -E '^[a-f0-9]{40}$' runtime/win/ANGLE_COMMIT | head -1 | tr -d '\r')"
+          actual="$(tr -d '\r\n' < prebuilt/win-x64/commit.txt)"
+          [ "$actual" = "$expected" ] || { echo "ANGLE commit mismatch: $actual" >&2; exit 1; }
 
       - name: Package
         run: |
@@ -243,7 +234,7 @@ jobs:
     needs: [zip, smoke]
     if: >-
       always() && (inputs.publish == true || inputs.publish == 'true') && needs.zip.result == 'success' &&
-      (needs.smoke.result == 'success' || needs.smoke.result == 'skipped')
+      needs.smoke.result == 'success'
     runs-on: ubuntu-24.04
     steps:
       # fetch-depth 0: the tags, which the release page lists the changes since.
@@ -261,7 +252,6 @@ jobs:
       - name: The release
         env:
           GH_TOKEN: ${{ github.token }}
-          PLATFORMS: ${{ inputs.platforms }}
         run: |
           set -euo pipefail
           zip="$(find release -type f -name '*.zip' | head -1)"

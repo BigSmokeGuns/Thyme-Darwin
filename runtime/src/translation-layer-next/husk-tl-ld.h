@@ -52,6 +52,12 @@ void tl_ld_interpose(const char *name, void *fn);
 bool tl_ld_has_lib(const char *name);
 int tl_ld_apk_libs(void (*cb)(const char *name, uint64_t size, void *user), void *user);
 
+/* Android's installed library directory as reported in the guest process maps. */
+#include "../../tools/pvz2-game.h"
+#define TL_ANDROID_NATIVE_LIBRARY_DIR "/data/app/~~husk==/" PVZ2_PKG "-1/lib/arm64"
+/* Read the original APK entry for an installed native library path. The caller frees the bytes. */
+bool tl_ld_apk_library_data(const char *path, uint8_t **data, size_t *length);
+
 /*
  * Load a library by file name or soname (already-loaded ones are returned as
  * they are), with everything it needs. Returns NULL and logs why on failure.

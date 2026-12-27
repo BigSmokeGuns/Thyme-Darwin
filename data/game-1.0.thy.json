@@ -1,0 +1,42 @@
+{
+  "version": "1.0.thy",
+  "name": "Thyme",
+  "app_name": "PvZ2 Thyme",
+  "package": "com.ea.game.pvz2_thy",
+  "version_code": 713,
+  "version_name": "1.0.thy",
+  "base_version": "10.0.1",
+  "obb_name": "main.713.com.ea.game.pvz2_thy.obb",
+  "apk_sha256": "69ceb8f16c558605dab76c3e7a4109c940494290a869d1fdb17879be4915bc14",
+  "apk_size": 45379753,
+  "obb_sha256": "05e3ad5dadc9bbc288e1c6e3e9c0eb6c9c3e6eba9cf5e06a14737f0e253b61cc",
+  "obb_size": 912113664,
+  "inputs": {
+    "release": "build-inputs",
+    "apk_asset": "PvZ2-Thyme-1.0.thy.apk",
+    "obb_asset": "main.713.com.ea.game.pvz2_thy.obb",
+    "note": "Private draft release for CI."
+  },
+  "libs": [
+    "libc++_shared",
+    "libNimble",
+    "libPVZ2"
+  ],
+  "libs_sha256": {
+    "libNimble.so": "43586263eaba06b7a4cfb5528bffaefdff2ee8dc21589958d16476a7b92d3ac7",
+    "libPVZ2.so": "4d486ad4dbc0da6af07bbac87b19d7eb0bc00b2ef8ce3ff2ea22ff1fb240767e",
+    "libc++_shared.so": "38815e321b404e8363aba1c0a5a86649eed45ce31007740039dddb780ea1d653",
+    "libcrashlytics-common.so": "992a680b660320e22e4f5ec4061ad71c3d6cd660bb6ce4490a5cd04cff640758",
+    "libcrashlytics-handler.so": "55e322cfdfcc8b966b3acccf25f9dc6b5769237a4e9122626b20dcc6b46558bc",
+    "libcrashlytics-trampoline.so": "3bb0f74c299f96b74a67f8f0d159bb7d779ce1d232c24cc23bd567ff477e2d29",
+    "libcrashlytics.so": "c0a52f6494f460ed5fb4acc902371826acfd32c670dff72ef2e0934d5f9ebd91"
+  },
+  "mod_lib": null,
+  "cdn_url": null,
+  "notes": [
+    "Original mod authors: 某个Tony, 千亿_JK, 华人天下游. Port author: BigSmokeGuns.",
+    "Game code is patched into libPVZ2.so; no separate hook library. Crashlytics libraries are not loaded by the host.",
+    "The supplied APK and OBB are the exact Thyme 1.0.thy build. No runtime CDN is configured.",
+    "Reference and target libPVZ2.so differ only in the three package suffix bytes at 0x1cab838-0x1cab83a. See docs/reports/f1-guest-map.md."
+  ]
+}

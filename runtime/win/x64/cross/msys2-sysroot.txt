@@ -1,0 +1,11 @@
+# The MSYS2 CLANG64 packages the cross-built x86-64 Windows program needs on a Mac or Linux, at the
+# versions runtime/win/x64/msys2-clang64.txt pins, with the SHA-256 of each package file:
+# <package without the mingw-w64-clang-x86_64- prefix> <version> <sha256 of the .pkg.tar.zst>.
+# runtime/win/x64/cross/setup-sysroot.sh downloads exactly these from repo.msys2.org, checks every file
+# against its hash and unpacks them into one folder (<folder>/clang64: include, lib, bin).
+#
+# What it is for: libwinpthread-1.dll is the one DLL the program ships with besides Windows' own
+# (collect-dlls.sh takes it from here). The compiler, the C runtime, libc++ (linked into the program)
+# and the Windows headers come from llvm-mingw instead.
+# A new version here is a different program: change it on purpose, together with msys2-clang64.txt.
+libwinpthread 14.0.0.r598.ge3d18511f-1 117d14b88ae27e1de1374ca49f32c37cb6c3d7631507220f4396a000c4c8c48c

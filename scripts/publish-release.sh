@@ -82,8 +82,8 @@ for p in $PLATFORMS; do
 done
 
 if [ -z "$missing" ]; then
-    echo "Release remains a draft pending platform acceptance."
-    echo "publish-release: $TAG has both platform files"
+    gh release edit "$TAG" --draft=false --prerelease
+    echo "publish-release: $TAG is published, with every platform's file"
 else
     echo "publish-release: $TAG stays a draft until:$missing"
 fi

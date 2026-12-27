@@ -5336,18 +5336,25 @@ static char g_cursor_plant[48];
 static bool g_cursor_aim;
 
 /* The native cursor initializes this service on its first validity query. */
+#define GUEST_CURSOR_SERVICE_GLOBAL 0x26c0f60
+#define GUEST_CURSOR_ALLOC 0x5699f0
+#define GUEST_CURSOR_SERVICE_INIT 0x9fed74
+#define GUEST_CURSOR_PLACEMENT 0x9ffb20
+#define GUEST_LAWN_APP_GLOBAL 0x26e9d00
+#define GUEST_CURSOR_GRID_CHECK 0x11293c8
+
 static uint64_t guest_cursor_placement_service(void)
 {
     static bool init_failed;
     uint64_t singleton = 0;
     if (init_failed) return 0;
-    void *slot = tl_aot_guest_data_ptr_any(0x256ad20);
+    void *slot = tl_aot_guest_data_ptr_any(GUEST_CURSOR_SERVICE_GLOBAL);
     if (!slot || !guest_read_bytes((uint64_t)(uintptr_t)slot, &singleton, sizeof singleton)) return 0;
     if (singleton) return singleton;
     bool ok = false;
-    uint64_t object = guest_call2(guest_code(0x531190), 8, 0, &ok);
+    uint64_t object = guest_call2(guest_code(GUEST_CURSOR_ALLOC), 8, 0, &ok);
     if (!ok || !object) return 0;
-    guest_call2(guest_code(0x9b9a50), object, 0, &ok);
+    guest_call2(guest_code(GUEST_CURSOR_SERVICE_INIT), object, 0, &ok);
     if (!ok) { init_failed = true; return 0; }
     if (!guest_read_bytes((uint64_t)(uintptr_t)slot, &singleton, sizeof singleton)) return 0;
     return singleton;
@@ -5416,7 +5423,7 @@ static void guest_cursor_placement(tl_pvz2_cursor_snapshot *geometry, uint64_t b
         bool ok = false;
         int tile[2] = {col, row};
         if (singleton && guest_read_bytes(pending + 0x4c, &mode, sizeof mode)) {
-            uint64_t result = guest_call4(guest_code(0x9ba7f4), singleton,
+            uint64_t result = guest_call4(guest_code(GUEST_CURSOR_PLACEMENT), singleton,
                                           (uint64_t)(uintptr_t)tile, pending + 0x40, mode, &ok);
             if (ok) { known = 1; allowed = (result & 1) != 0; }
         }
@@ -5580,15 +5587,15 @@ static void guest_cursor_update(void)
     if (board && pending && (g_cursor_kind == TL_PVZ2_CURSOR_PLANT || g_cursor_kind == TL_PVZ2_CURSOR_SHOVEL ||
                              g_cursor_kind == TL_PVZ2_CURSOR_PLANT_FOOD || g_cursor_kind == TL_PVZ2_CURSOR_TOOL)) {
         uint64_t app = atomic_load(&g_app_object);
-        /* The mach_vm search that fills g_app_object runs on the Mac; Windows
-         * and iPad have none, and a Mac search may still be going. Their
-         * driver's global is the LawnApp itself on some builds and the driver
-         * that holds it at +0x98 on others, so both candidates are accepted
-         * only when they have the app's own size and design height. */
-        if (!app) app = cursor_app_candidate((uint64_t)(uintptr_t)guest_app_object());
+        /* The native Board getter reads the LawnApp global, then app+0x9a8.
+         * Verify that the candidate belongs to the current board before using its geometry. */
         if (!app) {
-            void *slot = tl_aot_guest_data_ptr_any(0x25a4e50);
-            if (slot) app = cursor_app_candidate(*(uint64_t *)slot);
+            void *slot = tl_aot_guest_data_ptr_any(GUEST_LAWN_APP_GLOBAL);
+            uint64_t candidate = 0, candidate_board = 0;
+            if (slot && guest_read((uint64_t)(uintptr_t)slot, &candidate, sizeof candidate) &&
+                candidate && guest_read(candidate + 0x9a8, &candidate_board, sizeof candidate_board) &&
+                candidate_board == board)
+                app = cursor_app_candidate(candidate);
         }
         int app_size[2] = {0}, board_xy[2] = {0}, dimensions[2] = {0};
         float camera[3] = {0}, app_scale = 0, row_offset = 0;
@@ -5734,7 +5741,7 @@ static void guest_cursor_check(void)
         tl_log_line("pvz2: cursor check: no active plant cursor at %d,%d", g_cursor_check_down.x, g_cursor_check_down.y);
         return;
     }
-    guest_call_x8(guest_code(0x10c651c), cursor, 0, grid, &ok);
+    guest_call_x8(guest_code(GUEST_CURSOR_GRID_CHECK), cursor, 0, grid, &ok);
     int x = tl_cursor_grid_axis(&s, 0, g_cursor_check_down.x);
     int y = tl_cursor_grid_axis(&s, 1, g_cursor_check_down.y);
     if (x < 0 || x >= s.columns) x = -1;

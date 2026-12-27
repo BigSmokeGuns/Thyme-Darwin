@@ -54,3 +54,7 @@ Both libraries are 40,569,072 bytes. The only three differing bytes are at file 
 ## Rebuild verification
 
 The target APK and OBB hash exactly to the game description. The three ARM64 runtime libraries share the reference layout. In target libPVZ2.so the instruction at virtual address 0xafb614 is 0xf9436a60 (LDR X0, [X19, #0x6d0]), confirming the board pause registry field. The new branch uses these values and requires actual game input testing.
+
+## Windows cursor placement correction
+
+Compared the working Evolve native routines with the Thyme/LegendEX library pair (the latter differ only in the three package-name bytes). The target Board getter at 0xd2c330 loads GOT 0x26677f8, relocated to the LawnApp global 0x26e9d00, then app+0x9a8. The service initializer at 0x9fed74 writes 0x26c0f60; the allocator PLT stub at 0x5699f0 resolves _Znwm via GOT 0x265ee30. The placement predicate at 0x9ffb20 matches 64/64 normalized instructions of Evolve 0x9f7fe8, and grid check 0x11293c8 matches 40/40. These replace the stale reference-build values in the driver.

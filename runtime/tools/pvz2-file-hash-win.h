@@ -4,7 +4,6 @@
 #include <windows.h>
 #include <bcrypt.h>
 #include <stdio.h>
-#include <stdlib.h>
 
 static inline int pvz2_sha256_stream(FILE *f, char out[65], long long *bytes)
 {
@@ -18,9 +17,9 @@ static inline int pvz2_sha256_stream(FILE *f, char out[65], long long *bytes)
     if (BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, NULL, 0) < 0) return 0;
     DWORD obj_len = 0, got = 0;
     if (BCryptGetProperty(alg, BCRYPT_OBJECT_LENGTH, (PUCHAR)&obj_len, sizeof(obj_len), &got, 0) < 0) goto done;
-    obj = malloc(obj_len);
+    obj = HeapAlloc(GetProcessHeap(), 0, obj_len);
     if (!obj || BCryptCreateHash(alg, &hash, obj, obj_len, NULL, 0, 0) < 0) goto done;
-    buf = malloc(8u << 20);
+    buf = HeapAlloc(GetProcessHeap(), 0, 8u << 20);
 
     if (!buf || !f) goto done;
     size_t n;
@@ -36,8 +35,8 @@ static inline int pvz2_sha256_stream(FILE *f, char out[65], long long *bytes)
 done:
     if (hash) BCryptDestroyHash(hash);
     if (alg) BCryptCloseAlgorithmProvider(alg, 0);
-    free(buf);
-    free(obj);
+    if (buf) HeapFree(GetProcessHeap(), 0, buf);
+    if (obj) HeapFree(GetProcessHeap(), 0, obj);
     return ok;
 }
 
